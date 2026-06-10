@@ -33,7 +33,7 @@ class PluginDescriptorTest {
         assertCommand(plugin, "armory", "gear", "sets");
         assertCommandPermission(plugin, "armory", "havenvault.armory");
         assertCommand(plugin, "deposit");
-        assertCommandPermission(plugin, "deposit", "havenvault.bank");
+        assertCommandPermission(plugin, "deposit", "havenvault.storage");
 
         assertPermission(pluginDescriptor, "havenvault.use");
         assertPermission(pluginDescriptor, "havenvault.storage");

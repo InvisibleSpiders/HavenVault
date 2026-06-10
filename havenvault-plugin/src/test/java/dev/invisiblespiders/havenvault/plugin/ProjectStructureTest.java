@@ -31,6 +31,9 @@ class ProjectStructureTest {
         assertThat(settings).contains("useMavenLocal");
         assertThat(settings).doesNotContain("repositories {\r\n        mavenLocal()");
         assertThat(settings).doesNotContain("repositories {\n        mavenLocal()");
+        assertThat(settings).doesNotContain("repo.codemc.io");
+        assertThat(settings).doesNotContain(".orElse(\"\")");
+        assertThat(settings).contains("GitHub Packages credentials");
     }
 
     @Test

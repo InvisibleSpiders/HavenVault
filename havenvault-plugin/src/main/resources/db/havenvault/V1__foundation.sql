@@ -6,8 +6,7 @@ CREATE TABLE IF NOT EXISTS havenvault_schema_metadata (
 
 INSERT INTO havenvault_schema_metadata (id, schema_version)
 VALUES (1, 1)
-ON CONFLICT(id) DO UPDATE SET
-    schema_version = excluded.schema_version;
+ON CONFLICT(id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS havenvault_server_bank_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),

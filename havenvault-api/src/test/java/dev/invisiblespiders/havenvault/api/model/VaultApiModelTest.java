@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +45,43 @@ class VaultApiModelTest {
     }
 
     @Test
+    void vaultResultRejectsNullTypedSuccessAndSupportsVoidSuccess() {
+        assertThatThrownBy(() -> VaultResult.success((String) null))
+            .isInstanceOf(NullPointerException.class)
+            .hasMessageContaining("value");
+
+        VaultResult<Void> success = VaultResult.success();
+
+        assertThat(success.succeeded()).isTrue();
+        assertThat(success.value()).isEmpty();
+        assertThat(success.failure()).isEmpty();
+    }
+
+    @Test
+    void storageSlotViewRequiresExplicitFingerprintOptional() {
+        UUID playerId = UUID.randomUUID();
+
+        StorageSlotView empty = new StorageSlotView(
+            playerId,
+            0,
+            Optional.empty(),
+            0,
+            Capacity.limited(100)
+        );
+
+        assertThat(empty.itemFingerprint()).isEmpty();
+        assertThatThrownBy(() -> new StorageSlotView(
+            playerId,
+            0,
+            null,
+            0,
+            Capacity.limited(100)
+        ))
+            .isInstanceOf(NullPointerException.class)
+            .hasMessageContaining("itemFingerprint");
+    }
+
+    @Test
     void bankAccountViewCarriesDecimalAndDateValues() {
         UUID playerId = UUID.randomUUID();
         LocalDate lastAccrualDate = LocalDate.of(2026, 6, 10);
@@ -54,7 +92,7 @@ class VaultApiModelTest {
             new BigDecimal("1000.00"),
             new BigDecimal("0.025"),
             7,
-            lastAccrualDate
+            Optional.of(lastAccrualDate)
         );
 
         assertThat(account.playerId()).isEqualTo(playerId);
@@ -62,6 +100,20 @@ class VaultApiModelTest {
         assertThat(account.balanceCap()).isEqualByComparingTo("1000.00");
         assertThat(account.currentInterestRate()).isEqualByComparingTo("0.025");
         assertThat(account.streakDays()).isEqualTo(7);
-        assertThat(account.lastAccrualDate()).isEqualTo(lastAccrualDate);
+        assertThat(account.lastAccrualDate()).contains(lastAccrualDate);
+    }
+
+    @Test
+    void bankAccountViewCanRepresentNeverAccrued() {
+        BankAccountView account = new BankAccountView(
+            UUID.randomUUID(),
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            0,
+            Optional.empty()
+        );
+
+        assertThat(account.lastAccrualDate()).isEmpty();
     }
 }

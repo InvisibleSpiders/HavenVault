@@ -24,7 +24,7 @@ Use `-PuseMavenLocal=true` for local verification when the HavenCore API depende
 | `/storage` | `/store` | `havenvault.storage` | Opens virtual item storage. |
 | `/bank` | `/vbank` | `havenvault.bank` | Opens the player bank. |
 | `/armory` | `/gear`, `/sets` | `havenvault.armory` | Opens saved gear and set management. |
-| `/deposit` | None | `havenvault.bank` | Deposits eligible items or currency into HavenVault systems. |
+| `/deposit` | None | `havenvault.storage` | Deposits eligible items into virtual storage. |
 
 ## Permissions
 | Permission | Default | Description |

@@ -22,10 +22,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         try {
             HavenDataSource havenDataSource = HavenAPI.get(HavenDataSource.class);
             HavenVaultMigrations.register(havenDataSource, this);
-        } catch (SQLException exception) {
-            handleMigrationFailure(exception);
-            return;
-        } catch (RuntimeException exception) {
+        } catch (SQLException | RuntimeException exception) {
             handleMigrationFailure(exception);
             return;
         }

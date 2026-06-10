@@ -2,6 +2,8 @@ package dev.invisiblespiders.havenvault.plugin.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -14,6 +16,16 @@ import org.junit.jupiter.api.io.TempDir;
 class SchemaVersionRepositoryTest {
     @TempDir
     private Path tempDir;
+
+    @Test
+    void foundationMigrationDoesNotDowngradeExistingMetadataRows() throws IOException {
+        String migration = Files.readString(
+            Path.of("src/main/resources/db/havenvault/V1__foundation.sql")
+        );
+
+        assertThat(migration).contains("ON CONFLICT(id) DO NOTHING");
+        assertThat(migration).doesNotContain("schema_version = excluded.schema_version");
+    }
 
     @Test
     void currentVersionReturnsZeroWhenMetadataRowIsMissing() throws SQLException {
