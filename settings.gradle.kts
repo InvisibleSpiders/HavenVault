@@ -20,17 +20,24 @@ dependencyResolutionManagement {
 
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
-        maven("https://repo.codemc.io/repository/maven-public/")
         maven("https://maven.pkg.github.com/InvisibleSpiders/HavenCore") {
             credentials {
                 username = providers.gradleProperty("gpr.user")
                     .orElse(providers.environmentVariable("GITHUB_ACTOR"))
                     .orElse("InvisibleSpiders")
                     .get()
-                password = providers.gradleProperty("gpr.key")
+                val githubPackagesPassword = providers.gradleProperty("gpr.key")
                     .orElse(providers.environmentVariable("GITHUB_TOKEN"))
-                    .orElse("")
-                    .get()
+                    .orNull
+                if (githubPackagesPassword.isNullOrBlank() && !useMavenLocal) {
+                    throw GradleException(
+                        "GitHub Packages credentials are required to resolve HavenCore. " +
+                            "Set GITHUB_TOKEN or gpr.key, or use -PuseMavenLocal=true for local development."
+                    )
+                }
+                if (!githubPackagesPassword.isNullOrBlank()) {
+                    password = githubPackagesPassword
+                }
             }
         }
     }

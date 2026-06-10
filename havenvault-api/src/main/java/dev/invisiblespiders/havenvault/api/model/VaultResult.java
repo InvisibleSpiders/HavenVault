@@ -15,7 +15,11 @@ public final class VaultResult<T> {
     }
 
     public static <T> VaultResult<T> success(T value) {
-        return new VaultResult<>(value, null, "");
+        return new VaultResult<>(Objects.requireNonNull(value, "value"), null, "");
+    }
+
+    public static VaultResult<Void> success() {
+        return new VaultResult<>(null, null, "");
     }
 
     public static <T> VaultResult<T> failure(VaultFailure failure, String message) {

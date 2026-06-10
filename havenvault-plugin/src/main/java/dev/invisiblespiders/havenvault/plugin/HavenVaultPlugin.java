@@ -6,6 +6,7 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.persistence.HavenVaultMigrations;
+import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotRepository;
 import dev.invisiblespiders.havenvault.plugin.service.ArmoryServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
@@ -19,20 +20,19 @@ public final class HavenVaultPlugin extends JavaPlugin {
         saveDefaultConfig();
         saveResource("messages.yml", false);
 
+        StorageSlotRepository storageRepository;
         try {
             HavenDataSource havenDataSource = HavenAPI.get(HavenDataSource.class);
             HavenVaultMigrations.register(havenDataSource, this);
-        } catch (SQLException exception) {
-            handleMigrationFailure(exception);
-            return;
-        } catch (RuntimeException exception) {
+            storageRepository = new StorageSlotRepository(havenDataSource.getDataSource());
+        } catch (SQLException | RuntimeException exception) {
             handleMigrationFailure(exception);
             return;
         }
 
         getServer().getServicesManager().register(
             HavenVaultStorageService.class,
-            new StorageServiceImpl(),
+            new StorageServiceImpl(storageRepository),
             this,
             ServicePriority.Normal
         );
