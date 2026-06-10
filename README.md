@@ -20,7 +20,7 @@ Use `-PuseMavenLocal=true` for local verification when the HavenCore API depende
 ## Commands And Permissions
 | Command | Aliases | Permission | Description |
 | --- | --- | --- | --- |
-| `/vault` | `/havenvault` | `havenvault.storage` | Opens the primary HavenVault command surface. |
+| `/vault` | `/havenvault` | `havenvault.use` | Opens the primary HavenVault command surface. |
 | `/storage` | `/store` | `havenvault.storage` | Opens virtual item storage. |
 | `/bank` | `/vbank` | `havenvault.bank` | Opens the player bank. |
 | `/armory` | `/gear`, `/sets` | `havenvault.armory` | Opens saved gear and set management. |
@@ -29,8 +29,12 @@ Use `-PuseMavenLocal=true` for local verification when the HavenCore API depende
 ## Permissions
 | Permission | Default | Description |
 | --- | --- | --- |
+| `havenvault.use` | Everyone | Allows use of the primary HavenVault command surface. |
 | `havenvault.storage` | Everyone | Allows use of virtual item storage. |
 | `havenvault.bank` | Everyone | Allows use of the player bank. |
 | `havenvault.armory` | Everyone | Allows use of armory gear sets. |
-| `havenvault.backup` | Operators | Allows creation and management of HavenVault backups. |
-| `havenvault.admin` | Operators | Parent permission for storage, bank, armory, and backup administration. |
+| `havenvault.admin.storage` | Operators | Allows administration of virtual item storage. |
+| `havenvault.admin.bank` | Operators | Allows administration of player bank systems. |
+| `havenvault.admin.armory` | Operators | Allows administration of armory gear sets. |
+| `havenvault.admin.backup` | Operators | Allows administration of HavenVault backups. |
+| `havenvault.admin` | Operators | Parent permission for storage, bank, armory, and backup administration nodes. |

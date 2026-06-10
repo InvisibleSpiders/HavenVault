@@ -3,16 +3,21 @@ package dev.invisiblespiders.havenvault.plugin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.File;
-import org.bukkit.configuration.ConfigurationSection;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 class PluginDescriptorTest {
     private static final File RESOURCES = new File("src/main/resources");
+    private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
 
     @Test
-    void pluginDescriptorDeclaresCommandsDependenciesAndPermissions() {
+    void pluginDescriptorDeclaresCommandsDependenciesAndPermissions() throws IOException {
         YamlConfiguration plugin = load("plugin.yml");
+        String pluginDescriptor =
+            Files.readString(ROOT.resolve("havenvault-plugin/src/main/resources/plugin.yml"));
 
         assertThat(plugin.getString("name")).isEqualTo("HavenVault");
         assertThat(plugin.getString("main"))
@@ -20,23 +25,62 @@ class PluginDescriptorTest {
         assertThat(plugin.getStringList("depend")).containsExactly("HavenCore");
 
         assertCommand(plugin, "vault", "havenvault");
+        assertCommandPermission(plugin, "vault", "havenvault.use");
         assertCommand(plugin, "storage", "store");
+        assertCommandPermission(plugin, "storage", "havenvault.storage");
         assertCommand(plugin, "bank", "vbank");
+        assertCommandPermission(plugin, "bank", "havenvault.bank");
         assertCommand(plugin, "armory", "gear", "sets");
+        assertCommandPermission(plugin, "armory", "havenvault.armory");
         assertCommand(plugin, "deposit");
+        assertCommandPermission(plugin, "deposit", "havenvault.bank");
 
-        assertPermission(plugin, "havenvault.storage");
-        assertPermission(plugin, "havenvault.bank");
-        assertPermission(plugin, "havenvault.armory");
-        assertPermission(plugin, "havenvault.backup");
+        assertPermission(pluginDescriptor, "havenvault.use");
+        assertPermission(pluginDescriptor, "havenvault.storage");
+        assertPermission(pluginDescriptor, "havenvault.bank");
+        assertPermission(pluginDescriptor, "havenvault.armory");
+        assertPermission(pluginDescriptor, "havenvault.admin.storage");
+        assertPermission(pluginDescriptor, "havenvault.admin.bank");
+        assertPermission(pluginDescriptor, "havenvault.admin.armory");
+        assertPermission(pluginDescriptor, "havenvault.admin.backup");
 
-        ConfigurationSection adminChildren =
-            plugin.getConfigurationSection("permissions.havenvault.admin.children");
-        assertThat(adminChildren).isNotNull();
-        assertThat(adminChildren.getBoolean("havenvault.storage")).isTrue();
-        assertThat(adminChildren.getBoolean("havenvault.bank")).isTrue();
-        assertThat(adminChildren.getBoolean("havenvault.armory")).isTrue();
-        assertThat(adminChildren.getBoolean("havenvault.backup")).isTrue();
+        assertThat(pluginDescriptor).contains(
+            "      havenvault.admin.storage: true",
+            "      havenvault.admin.bank: true",
+            "      havenvault.admin.armory: true",
+            "      havenvault.admin.backup: true"
+        );
+    }
+
+    @Test
+    void readmeDocumentsCommandPermissionsAndAdminNodes() throws IOException {
+        String readme = Files.readString(ROOT.resolve("README.md"));
+
+        assertThat(readme).contains(
+            "`/vault`",
+            "`havenvault.use`",
+            "`havenvault.storage`",
+            "`havenvault.bank`",
+            "`havenvault.armory`",
+            "`havenvault.admin.storage`",
+            "`havenvault.admin.bank`",
+            "`havenvault.admin.armory`",
+            "`havenvault.admin.backup`"
+        );
+        assertThat(readme).doesNotContain("`havenvault.backup`");
+    }
+
+    @Test
+    void ciWorkflowRunsGradleBuildWithJavaTwentyFive() throws IOException {
+        String workflow = Files.readString(ROOT.resolve(".github/workflows/build.yml"));
+
+        assertThat(workflow).contains(
+            "pull_request:",
+            "branches:",
+            "- main",
+            "java-version: '25'",
+            "run: ./gradlew test build"
+        );
     }
 
     @Test
@@ -93,8 +137,16 @@ class PluginDescriptorTest {
             .containsExactly(aliases);
     }
 
-    private static void assertPermission(YamlConfiguration plugin, String permission) {
-        assertThat(plugin.getConfigurationSection("permissions." + permission)).isNotNull();
+    private static void assertPermission(String pluginDescriptor, String permission) {
+        assertThat(pluginDescriptor).contains("  " + permission + ":");
+    }
+
+    private static void assertCommandPermission(
+        YamlConfiguration plugin,
+        String command,
+        String permission
+    ) {
+        assertThat(plugin.getString("commands." + command + ".permission")).isEqualTo(permission);
     }
 
     private static void assertMessage(YamlConfiguration messages, String key) {
