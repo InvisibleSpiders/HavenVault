@@ -61,6 +61,29 @@ public final class StorageSlotRepository {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
     }
 
+    public List<StorageSlotRecord> findAllSlots() throws SQLException {
+        List<StorageSlotRecord> slots = new ArrayList<>();
+
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                 SELECT player_id,
+                        slot_index,
+                        item_fingerprint,
+                        quantity,
+                        capacity_limit,
+                        unlimited_capacity
+                 FROM havenvault_storage_slots
+                 ORDER BY player_id, slot_index
+                 """);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                slots.add(mapSlot(resultSet));
+            }
+        }
+
+        return List.copyOf(slots);
+    }
+
     public List<StorageSlotRecord> findSlots(UUID playerId) throws SQLException {
         Objects.requireNonNull(playerId, "playerId");
         List<StorageSlotRecord> slots = new ArrayList<>();

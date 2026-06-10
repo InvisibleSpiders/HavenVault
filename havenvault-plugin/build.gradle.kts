@@ -2,13 +2,15 @@ import java.util.zip.ZipFile
 
 plugins {
     `java-library`
-    id("com.gradleup.shadow") version "8.3.1"
+    id("com.gradleup.shadow") version "8.3.6"
 }
 
 val pluginMainClass = "dev.invisiblespiders.havenvault.plugin.HavenVaultPlugin"
 
 dependencies {
     api(project(":havenvault-api"))
+
+    implementation("com.google.code.gson:gson:2.11.0")
 
     compileOnly("io.papermc.paper:paper-api:26.1.2.build.69-stable")
     compileOnly("dev.invisiblespiders.haven:haven-api:1.0.0")
@@ -37,6 +39,7 @@ tasks.shadowJar {
     archiveBaseName.set("HavenVault")
     archiveVersion.set(project.version.toString())
     archiveClassifier.set("")
+
 }
 
 val verifyPluginArtifact by tasks.registering {
