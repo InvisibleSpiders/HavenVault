@@ -1,6 +1,11 @@
 # Compiled class file
 *.class
 
+# Gradle
+.gradle/
+build/
+**/build/
+
 # Log file
 *.log
 
