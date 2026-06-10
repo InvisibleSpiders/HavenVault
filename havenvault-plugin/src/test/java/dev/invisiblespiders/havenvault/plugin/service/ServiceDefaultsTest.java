@@ -14,7 +14,7 @@ class ServiceDefaultsTest {
     private static final UUID PLAYER_ID = UUID.fromString("2ec3d32f-65c7-478c-9aa2-ec3d31c60459");
 
     @Test
-    void storageServiceReturnsEmptySlotsAndPersistenceFailures() {
+    void storageServiceWithoutRepositoryReturnsEmptySlotsAndPersistenceFailures() {
         StorageServiceImpl service = new StorageServiceImpl();
 
         assertThat(service.slots(PLAYER_ID)).isEmpty();
