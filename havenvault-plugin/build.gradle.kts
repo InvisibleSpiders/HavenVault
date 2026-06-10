@@ -1,7 +1,11 @@
+import java.util.zip.ZipFile
+
 plugins {
     `java-library`
     id("com.gradleup.shadow") version "8.3.1"
 }
+
+val pluginMainClass = "dev.invisiblespiders.havenvault.plugin.HavenVaultPlugin"
 
 dependencies {
     api(project(":havenvault-api"))
@@ -35,6 +39,25 @@ tasks.shadowJar {
     archiveClassifier.set("")
 }
 
-tasks.build {
+val verifyPluginArtifact by tasks.registering {
+    val shadowArchive = tasks.shadowJar.flatMap { it.archiveFile }
     dependsOn(tasks.shadowJar)
+    inputs.file(shadowArchive)
+
+    doLast {
+        val expectedMainClass = pluginMainClass.replace('.', '/') + ".class"
+
+        ZipFile(shadowArchive.get().asFile).use { jar ->
+            check(jar.getEntry("plugin.yml") != null) {
+                "Deployable plugin jar is missing plugin.yml"
+            }
+            check(jar.getEntry(expectedMainClass) != null) {
+                "Deployable plugin jar is missing $expectedMainClass"
+            }
+        }
+    }
+}
+
+tasks.build {
+    dependsOn(verifyPluginArtifact)
 }

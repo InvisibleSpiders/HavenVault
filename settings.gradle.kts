@@ -8,7 +8,16 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        mavenLocal()
+        val useMavenLocal = providers.gradleProperty("useMavenLocal")
+            .orElse(providers.environmentVariable("HAVENVAULT_USE_MAVEN_LOCAL"))
+            .map(String::toBoolean)
+            .getOrElse(false)
+
+        // Keep local development explicit so stale local artifacts cannot mask GitHub Packages access.
+        if (useMavenLocal) {
+            mavenLocal()
+        }
+
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
         maven("https://repo.codemc.io/repository/maven-public/")

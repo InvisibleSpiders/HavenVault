@@ -1,0 +1,6 @@
+name: HavenVault
+version: ${version}
+main: dev.invisiblespiders.havenvault.plugin.HavenVaultPlugin
+api-version: '1.21'
+authors:
+  - InvisibleSpiders
