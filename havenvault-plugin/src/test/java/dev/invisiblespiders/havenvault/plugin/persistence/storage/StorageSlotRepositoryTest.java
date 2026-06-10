@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Optional;
@@ -182,35 +183,76 @@ class StorageSlotRepositoryTest {
     }
 
     @Test
-    void setSlotCountRejectsRemovalUntilOccupiedSlotSafetyExists() throws SQLException, IOException {
+    void setSlotCountRejectsShrinkingOccupiedSlotsWithoutForce() throws SQLException, IOException {
         UUID playerId = UUID.randomUUID();
+        DataSource dataSource = migratedDataSource("set-slot-count-occupied-removal.db");
         StorageSlotRepository repository = new StorageSlotRepository(
-            migratedDataSource("set-slot-count-removal.db")
+            dataSource
         );
-        repository.setSlotCount(playerId, 2);
+        repository.setSlotCount(playerId, 3);
+        markSlotOccupied(dataSource, playerId, 2);
 
         assertThatThrownBy(() -> repository.setSlotCount(playerId, 1))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Slot removal is added with occupied-slot safety in Task 5.");
+            .isInstanceOf(OccupiedStorageSlotsException.class)
+            .hasMessage("Cannot remove storage slots that still contain items.");
         assertThat(repository.findSlots(playerId))
             .containsExactly(
                 emptySlot(playerId, 0),
-                emptySlot(playerId, 1)
+                emptySlot(playerId, 1),
+                occupiedSlot(playerId, 2)
             );
     }
 
     @Test
-    void nonForcedRemoveSlotsRejectsRemovalUntilOccupiedSlotSafetyExists()
-        throws SQLException, IOException {
+    void forcedSetSlotCountDeletesOccupiedSlots() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        DataSource dataSource = migratedDataSource("forced-set-slot-count-removal.db");
+        StorageSlotRepository repository = new StorageSlotRepository(
+            dataSource
+        );
+        repository.setSlotCount(playerId, 3);
+        markSlotOccupied(dataSource, playerId, 2);
+
+        repository.setSlotCount(playerId, 1, true);
+
+        assertThat(repository.findSlots(playerId))
+            .containsExactly(
+                emptySlot(playerId, 0)
+            );
+    }
+
+    @Test
+    void removeSlotsRejectsOccupiedSlotsWithoutForce() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        DataSource dataSource = migratedDataSource("non-forced-remove-occupied-slots.db");
+        StorageSlotRepository repository = new StorageSlotRepository(
+            dataSource
+        );
+        repository.setSlotCount(playerId, 4);
+        markSlotOccupied(dataSource, playerId, 3);
+
+        assertThatThrownBy(() -> repository.removeSlots(playerId, 2, false))
+            .isInstanceOf(OccupiedStorageSlotsException.class)
+            .hasMessage("Cannot remove storage slots that still contain items.");
+        assertThat(repository.findSlots(playerId))
+            .containsExactly(
+                emptySlot(playerId, 0),
+                emptySlot(playerId, 1),
+                emptySlot(playerId, 2),
+                occupiedSlot(playerId, 3)
+            );
+    }
+
+    @Test
+    void removeSlotsWithoutForceDeletesOnlyEmptySlots() throws SQLException, IOException {
         UUID playerId = UUID.randomUUID();
         StorageSlotRepository repository = new StorageSlotRepository(
-            migratedDataSource("non-forced-remove-slots.db")
+            migratedDataSource("non-forced-remove-empty-slots.db")
         );
-        repository.setSlotCount(playerId, 2);
+        repository.setSlotCount(playerId, 4);
 
-        assertThatThrownBy(() -> repository.removeSlots(playerId, 1, false))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Non-forced slot removal is added with occupied-slot safety in Task 5.");
+        repository.removeSlots(playerId, 2, false);
+
         assertThat(repository.findSlots(playerId))
             .containsExactly(
                 emptySlot(playerId, 0),
@@ -249,12 +291,42 @@ class StorageSlotRepositoryTest {
         return "jdbc:sqlite:" + tempDir.resolve(fileName);
     }
 
+    private static void markSlotOccupied(
+        DataSource dataSource,
+        UUID playerId,
+        int slotIndex
+    ) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                 UPDATE havenvault_storage_slots
+                 SET item_fingerprint = ?,
+                     quantity = 1
+                 WHERE player_id = ?
+                   AND slot_index = ?
+                 """)) {
+            statement.setString(1, "occupied");
+            statement.setString(2, playerId.toString());
+            statement.setInt(3, slotIndex);
+            statement.executeUpdate();
+        }
+    }
+
     private static StorageSlotRecord emptySlot(UUID playerId, int slotIndex) {
         return new StorageSlotRecord(
             playerId,
             slotIndex,
             Optional.empty(),
             0,
+            Capacity.unlimited()
+        );
+    }
+
+    private static StorageSlotRecord occupiedSlot(UUID playerId, int slotIndex) {
+        return new StorageSlotRecord(
+            playerId,
+            slotIndex,
+            Optional.of("occupied"),
+            1,
             Capacity.unlimited()
         );
     }

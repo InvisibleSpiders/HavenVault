@@ -18,6 +18,13 @@ public final class StorageSlotRepository {
         FROM havenvault_storage_slots
         WHERE player_id = ?
         """;
+    private static final String COUNT_OCCUPIED_SLOTS_FROM_INDEX_SQL = """
+        SELECT COUNT(*)
+        FROM havenvault_storage_slots
+        WHERE player_id = ?
+          AND slot_index >= ?
+          AND quantity > 0
+        """;
     private static final String INSERT_EMPTY_SLOT_SQL = """
         INSERT INTO havenvault_storage_slots (
             player_id,
@@ -35,11 +42,6 @@ public final class StorageSlotRepository {
         WHERE player_id = ?
           AND slot_index >= ?
         """;
-    private static final String SAFE_SET_SLOT_COUNT_REMOVAL_MESSAGE =
-        "Slot removal is added with occupied-slot safety in Task 5.";
-    private static final String SAFE_REMOVE_SLOTS_MESSAGE =
-        "Non-forced slot removal is added with occupied-slot safety in Task 5.";
-
     private final DataSource dataSource;
 
     public StorageSlotRepository(DataSource dataSource) {
@@ -75,13 +77,17 @@ public final class StorageSlotRepository {
     }
 
     public void setSlotCount(UUID playerId, int slotCount) throws SQLException {
+        setSlotCount(playerId, slotCount, false);
+    }
+
+    public void setSlotCount(UUID playerId, int slotCount, boolean force) throws SQLException {
         Objects.requireNonNull(playerId, "playerId");
         requireNonNegative(slotCount, "slotCount");
 
         inTransaction(connection -> {
             int current = countSlots(connection, playerId);
             if (slotCount < current) {
-                throw new IllegalStateException(SAFE_SET_SLOT_COUNT_REMOVAL_MESSAGE);
+                deleteRemovableSlotsFromIndex(connection, playerId, slotCount, force);
             }
             insertEmptySlots(connection, playerId, current, slotCount);
         });
@@ -100,13 +106,10 @@ public final class StorageSlotRepository {
     public void removeSlots(UUID playerId, int amount, boolean force) throws SQLException {
         Objects.requireNonNull(playerId, "playerId");
         requireNonNegative(amount, "amount");
-        if (!force) {
-            throw new IllegalStateException(SAFE_REMOVE_SLOTS_MESSAGE);
-        }
 
         inTransaction(connection -> {
             int current = countSlots(connection, playerId);
-            deleteSlotsFromIndex(connection, playerId, Math.max(0, current - amount));
+            deleteRemovableSlotsFromIndex(connection, playerId, Math.max(0, current - amount), force);
         });
     }
 
@@ -127,6 +130,24 @@ public final class StorageSlotRepository {
             }
         }
         throw new SQLException("Storage slot count query returned no rows.");
+    }
+
+    private static int countOccupiedSlotsFromIndex(
+        Connection connection,
+        UUID playerId,
+        int firstSlotIndex
+    ) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(COUNT_OCCUPIED_SLOTS_FROM_INDEX_SQL)) {
+            statement.setString(1, playerId.toString());
+            statement.setInt(2, firstSlotIndex);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    return resultSet.getInt(1);
+                }
+            }
+        }
+        throw new SQLException("Occupied storage slot count query returned no rows.");
     }
 
     private static void insertEmptySlots(
@@ -155,6 +176,18 @@ public final class StorageSlotRepository {
             statement.setInt(2, firstSlotIndex);
             statement.executeUpdate();
         }
+    }
+
+    private static void deleteRemovableSlotsFromIndex(
+        Connection connection,
+        UUID playerId,
+        int firstSlotIndex,
+        boolean force
+    ) throws SQLException {
+        if (!force && countOccupiedSlotsFromIndex(connection, playerId, firstSlotIndex) > 0) {
+            throw new OccupiedStorageSlotsException();
+        }
+        deleteSlotsFromIndex(connection, playerId, firstSlotIndex);
     }
 
     private void inTransaction(TransactionWork work) throws SQLException {
