@@ -13,6 +13,33 @@ import java.util.UUID;
 import javax.sql.DataSource;
 
 public final class StorageSlotRepository {
+    private static final String COUNT_SLOTS_SQL = """
+        SELECT COUNT(*)
+        FROM havenvault_storage_slots
+        WHERE player_id = ?
+        """;
+    private static final String INSERT_EMPTY_SLOT_SQL = """
+        INSERT INTO havenvault_storage_slots (
+            player_id,
+            slot_index,
+            capacity_limit,
+            unlimited_capacity,
+            item_fingerprint,
+            item_blob,
+            quantity
+        )
+        VALUES (?, ?, NULL, TRUE, NULL, NULL, 0)
+        """;
+    private static final String DELETE_SLOTS_FROM_INDEX_SQL = """
+        DELETE FROM havenvault_storage_slots
+        WHERE player_id = ?
+          AND slot_index >= ?
+        """;
+    private static final String SAFE_SET_SLOT_COUNT_REMOVAL_MESSAGE =
+        "Slot removal is added with occupied-slot safety in Task 5.";
+    private static final String SAFE_REMOVE_SLOTS_MESSAGE =
+        "Non-forced slot removal is added with occupied-slot safety in Task 5.";
+
     private final DataSource dataSource;
 
     public StorageSlotRepository(DataSource dataSource) {
@@ -47,6 +74,113 @@ public final class StorageSlotRepository {
         return List.copyOf(slots);
     }
 
+    public void setSlotCount(UUID playerId, int slotCount) throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        requireNonNegative(slotCount, "slotCount");
+
+        inTransaction(connection -> {
+            int current = countSlots(connection, playerId);
+            if (slotCount < current) {
+                throw new IllegalStateException(SAFE_SET_SLOT_COUNT_REMOVAL_MESSAGE);
+            }
+            insertEmptySlots(connection, playerId, current, slotCount);
+        });
+    }
+
+    public void addSlots(UUID playerId, int amount) throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        requireNonNegative(amount, "amount");
+
+        inTransaction(connection -> {
+            int current = countSlots(connection, playerId);
+            insertEmptySlots(connection, playerId, current, current + amount);
+        });
+    }
+
+    public void removeSlots(UUID playerId, int amount, boolean force) throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        requireNonNegative(amount, "amount");
+        if (!force) {
+            throw new IllegalStateException(SAFE_REMOVE_SLOTS_MESSAGE);
+        }
+
+        inTransaction(connection -> {
+            int current = countSlots(connection, playerId);
+            deleteSlotsFromIndex(connection, playerId, Math.max(0, current - amount));
+        });
+    }
+
+    private static void requireNonNegative(int value, String name) {
+        if (value < 0) {
+            throw new IllegalArgumentException(name + " must be non-negative.");
+        }
+    }
+
+    private static int countSlots(Connection connection, UUID playerId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(COUNT_SLOTS_SQL)) {
+            statement.setString(1, playerId.toString());
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    return resultSet.getInt(1);
+                }
+            }
+        }
+        throw new SQLException("Storage slot count query returned no rows.");
+    }
+
+    private static void insertEmptySlots(
+        Connection connection,
+        UUID playerId,
+        int firstSlotIndex,
+        int exclusiveSlotCount
+    ) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(INSERT_EMPTY_SLOT_SQL)) {
+            for (int slotIndex = firstSlotIndex; slotIndex < exclusiveSlotCount; slotIndex++) {
+                statement.setString(1, playerId.toString());
+                statement.setInt(2, slotIndex);
+                statement.addBatch();
+            }
+            statement.executeBatch();
+        }
+    }
+
+    private static void deleteSlotsFromIndex(
+        Connection connection,
+        UUID playerId,
+        int firstSlotIndex
+    ) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(DELETE_SLOTS_FROM_INDEX_SQL)) {
+            statement.setString(1, playerId.toString());
+            statement.setInt(2, firstSlotIndex);
+            statement.executeUpdate();
+        }
+    }
+
+    private void inTransaction(TransactionWork work) throws SQLException {
+        try (Connection connection = dataSource.getConnection()) {
+            boolean originalAutoCommit = connection.getAutoCommit();
+            try {
+                connection.setAutoCommit(false);
+                work.execute(connection);
+                connection.commit();
+            } catch (SQLException | RuntimeException exception) {
+                rollback(connection, exception);
+                throw exception;
+            } finally {
+                connection.setAutoCommit(originalAutoCommit);
+            }
+        }
+    }
+
+    private static void rollback(Connection connection, Exception exception) {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackException) {
+            exception.addSuppressed(rollbackException);
+        }
+    }
+
     private static StorageSlotRecord mapSlot(ResultSet resultSet) throws SQLException {
         return new StorageSlotRecord(
             UUID.fromString(resultSet.getString("player_id")),
@@ -67,5 +201,10 @@ public final class StorageSlotRepository {
             throw new SQLException("Limited storage slot row is missing capacity_limit.");
         }
         return Capacity.limited(limit);
+    }
+
+    @FunctionalInterface
+    private interface TransactionWork {
+        void execute(Connection connection) throws SQLException;
     }
 }
