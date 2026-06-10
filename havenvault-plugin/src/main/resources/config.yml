@@ -1,0 +1,55 @@
+storage:
+  enabled: true
+  max-pages: 6
+  blacklist:
+    default:
+      - SHULKER_BOX
+      - WHITE_SHULKER_BOX
+      - ORANGE_SHULKER_BOX
+      - MAGENTA_SHULKER_BOX
+      - LIGHT_BLUE_SHULKER_BOX
+      - YELLOW_SHULKER_BOX
+      - LIME_SHULKER_BOX
+      - PINK_SHULKER_BOX
+      - GRAY_SHULKER_BOX
+      - LIGHT_GRAY_SHULKER_BOX
+      - CYAN_SHULKER_BOX
+      - PURPLE_SHULKER_BOX
+      - BLUE_SHULKER_BOX
+      - BROWN_SHULKER_BOX
+      - GREEN_SHULKER_BOX
+      - RED_SHULKER_BOX
+      - BLACK_SHULKER_BOX
+      - BUNDLE
+
+bank:
+  enabled: true
+  timezone: system
+  missed-day-penalty-multiplier: 2
+  max-offline-accrual-days: 7
+  rates:
+    daily-interest: "0.0100"
+    missed-day-penalty: "0.0200"
+  caps:
+    max-balance: "1000000.00"
+    daily-interest: "5000.00"
+
+armory:
+  enabled: true
+  max-sets: 9
+  reject-unsafe-enchantments: true
+  reject-damaged-items: false
+
+backups:
+  enabled: true
+  retain-days: 14
+  systems:
+    - storage
+    - bank
+    - armory
+    - upgrades
+
+date:
+  timezone: system
+  storage-format: yyyy-MM-dd'T'HH:mm:ssXXX
+  display-format: yyyy-MM-dd HH:mm z
