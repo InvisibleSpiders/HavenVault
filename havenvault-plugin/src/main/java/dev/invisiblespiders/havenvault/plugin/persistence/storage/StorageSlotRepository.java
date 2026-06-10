@@ -5,10 +5,12 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import javax.sql.DataSource;
 
@@ -41,6 +43,14 @@ public final class StorageSlotRepository {
         DELETE FROM havenvault_storage_slots
         WHERE player_id = ?
           AND slot_index >= ?
+        """;
+    private static final String UPDATE_SLOT_CAPACITY_SQL = """
+        UPDATE havenvault_storage_slots
+        SET capacity_limit = ?,
+            unlimited_capacity = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE player_id = ?
+          AND slot_index = ?
         """;
     private final DataSource dataSource;
 
@@ -110,6 +120,19 @@ public final class StorageSlotRepository {
         inTransaction(connection -> {
             int current = countSlots(connection, playerId);
             deleteRemovableSlotsFromIndex(connection, playerId, Math.max(0, current - amount), force);
+        });
+    }
+
+    public void setSlotCapacity(UUID playerId, int slotIndex, Capacity capacity) throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(capacity, "capacity");
+        requireNonNegative(slotIndex, "slotIndex");
+
+        inTransaction(connection -> {
+            int updated = updateSlotCapacity(connection, playerId, slotIndex, capacity);
+            if (updated == 0) {
+                throw new StorageSlotNotFoundException(slotIndex);
+            }
         });
     }
 
@@ -188,6 +211,27 @@ public final class StorageSlotRepository {
             throw new OccupiedStorageSlotsException();
         }
         deleteSlotsFromIndex(connection, playerId, firstSlotIndex);
+    }
+
+    private static int updateSlotCapacity(
+        Connection connection,
+        UUID playerId,
+        int slotIndex,
+        Capacity capacity
+    ) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(UPDATE_SLOT_CAPACITY_SQL)) {
+            OptionalLong limit = capacity.limit();
+            if (limit.isPresent()) {
+                statement.setLong(1, limit.getAsLong());
+                statement.setBoolean(2, false);
+            } else {
+                statement.setNull(1, Types.BIGINT);
+                statement.setBoolean(2, true);
+            }
+            statement.setString(3, playerId.toString());
+            statement.setInt(4, slotIndex);
+            return statement.executeUpdate();
+        }
     }
 
     private void inTransaction(TransactionWork work) throws SQLException {

@@ -261,6 +261,47 @@ class StorageSlotRepositoryTest {
     }
 
     @Test
+    void setSlotCapacityUpdatesLimitedCapacity() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("limited-slot-capacity.db")
+        );
+        repository.setSlotCount(playerId, 1);
+
+        repository.setSlotCapacity(playerId, 0, Capacity.limited(128));
+
+        assertThat(repository.findSlots(playerId))
+            .containsExactly(slotWithCapacity(playerId, 0, Capacity.limited(128)));
+    }
+
+    @Test
+    void setSlotCapacityUpdatesUnlimitedCapacity() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("unlimited-slot-capacity.db")
+        );
+        repository.setSlotCount(playerId, 1);
+        repository.setSlotCapacity(playerId, 0, Capacity.limited(64));
+
+        repository.setSlotCapacity(playerId, 0, Capacity.unlimited());
+
+        assertThat(repository.findSlots(playerId))
+            .containsExactly(slotWithCapacity(playerId, 0, Capacity.unlimited()));
+    }
+
+    @Test
+    void setSlotCapacityRejectsMissingSlot() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("missing-slot-capacity.db")
+        );
+
+        assertThatThrownBy(() -> repository.setSlotCapacity(playerId, 0, Capacity.limited(128)))
+            .isInstanceOf(StorageSlotNotFoundException.class)
+            .hasMessage("Storage slot 0 does not exist.");
+    }
+
+    @Test
     void slotCountMutationsRejectNegativeCounts() throws SQLException, IOException {
         UUID playerId = UUID.randomUUID();
         StorageSlotRepository repository = new StorageSlotRepository(
@@ -276,6 +317,9 @@ class StorageSlotRepositoryTest {
         assertThatThrownBy(() -> repository.removeSlots(playerId, -1, true))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("amount");
+        assertThatThrownBy(() -> repository.setSlotCapacity(playerId, -1, Capacity.unlimited()))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("slotIndex");
     }
 
     private DataSource migratedDataSource(String fileName) throws SQLException, IOException {
@@ -328,6 +372,20 @@ class StorageSlotRepositoryTest {
             Optional.of("occupied"),
             1,
             Capacity.unlimited()
+        );
+    }
+
+    private static StorageSlotRecord slotWithCapacity(
+        UUID playerId,
+        int slotIndex,
+        Capacity capacity
+    ) {
+        return new StorageSlotRecord(
+            playerId,
+            slotIndex,
+            Optional.empty(),
+            0,
+            capacity
         );
     }
 }
