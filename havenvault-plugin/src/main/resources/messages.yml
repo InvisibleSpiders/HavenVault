@@ -1,0 +1,20 @@
+player:
+  no-permission: "&cYou do not have permission to use that HavenVault feature."
+
+bank:
+  interest-collected: "&aCollected &f{amount}&a in bank interest."
+  login-collection: "&aWelcome back. Your bank accrued &f{amount}&a while you were away."
+
+storage:
+  blacklisted: "&cThat item cannot be placed in virtual storage."
+  occupied: "&cThat storage slot is already occupied."
+  full: "&cYour virtual storage is full."
+  inventory-full: "&cYour inventory is full. Clear space before withdrawing."
+
+armory:
+  invalid: "&cThat armory set is invalid."
+  unsafe: "&cThat item is unsafe and cannot be saved to the armory."
+
+admin:
+  backup-created: "&aHavenVault backup created for &f{system}&a."
+  backup-failed: "&cHavenVault backup failed for &f{system}&c: &f{reason}"
