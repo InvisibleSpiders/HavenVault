@@ -12,6 +12,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import javax.sql.DataSource;
 
 public final class StorageSlotRepository {
@@ -53,6 +55,7 @@ public final class StorageSlotRepository {
           AND slot_index = ?
         """;
     private final DataSource dataSource;
+    private final ConcurrentHashMap<UUID, PlayerMutationLock> mutationLocks = new ConcurrentHashMap<>();
 
     public StorageSlotRepository(DataSource dataSource) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
@@ -94,33 +97,33 @@ public final class StorageSlotRepository {
         Objects.requireNonNull(playerId, "playerId");
         requireNonNegative(slotCount, "slotCount");
 
-        inTransaction(connection -> {
+        withPlayerMutationLock(playerId, () -> inTransaction(connection -> {
             int current = countSlots(connection, playerId);
             if (slotCount < current) {
                 deleteRemovableSlotsFromIndex(connection, playerId, slotCount, force);
             }
             insertEmptySlots(connection, playerId, current, slotCount);
-        });
+        }));
     }
 
     public void addSlots(UUID playerId, int amount) throws SQLException {
         Objects.requireNonNull(playerId, "playerId");
         requireNonNegative(amount, "amount");
 
-        inTransaction(connection -> {
+        withPlayerMutationLock(playerId, () -> inTransaction(connection -> {
             int current = countSlots(connection, playerId);
             insertEmptySlots(connection, playerId, current, current + amount);
-        });
+        }));
     }
 
     public void removeSlots(UUID playerId, int amount, boolean force) throws SQLException {
         Objects.requireNonNull(playerId, "playerId");
         requireNonNegative(amount, "amount");
 
-        inTransaction(connection -> {
+        withPlayerMutationLock(playerId, () -> inTransaction(connection -> {
             int current = countSlots(connection, playerId);
             deleteRemovableSlotsFromIndex(connection, playerId, Math.max(0, current - amount), force);
-        });
+        }));
     }
 
     public void setSlotCapacity(UUID playerId, int slotIndex, Capacity capacity) throws SQLException {
@@ -128,12 +131,12 @@ public final class StorageSlotRepository {
         Objects.requireNonNull(capacity, "capacity");
         requireNonNegative(slotIndex, "slotIndex");
 
-        inTransaction(connection -> {
+        withPlayerMutationLock(playerId, () -> inTransaction(connection -> {
             int updated = updateSlotCapacity(connection, playerId, slotIndex, capacity);
             if (updated == 0) {
                 throw new StorageSlotNotFoundException(slotIndex);
             }
-        });
+        }));
     }
 
     private static void requireNonNegative(int value, String name) {
@@ -250,6 +253,27 @@ public final class StorageSlotRepository {
         }
     }
 
+    private void withPlayerMutationLock(UUID playerId, PlayerMutationWork work) throws SQLException {
+        PlayerMutationLock mutationLock = mutationLocks.compute(playerId, (ignored, existing) -> {
+            PlayerMutationLock lock = existing == null ? new PlayerMutationLock() : existing;
+            lock.retain();
+            return lock;
+        });
+
+        mutationLock.lock();
+        try {
+            work.execute();
+        } finally {
+            mutationLock.unlock();
+            mutationLocks.computeIfPresent(playerId, (ignored, existing) -> {
+                if (existing != mutationLock) {
+                    return existing;
+                }
+                return mutationLock.release() ? null : mutationLock;
+            });
+        }
+    }
+
     private static void rollback(Connection connection, Exception exception) {
         try {
             connection.rollback();
@@ -283,5 +307,32 @@ public final class StorageSlotRepository {
     @FunctionalInterface
     private interface TransactionWork {
         void execute(Connection connection) throws SQLException;
+    }
+
+    @FunctionalInterface
+    private interface PlayerMutationWork {
+        void execute() throws SQLException;
+    }
+
+    private static final class PlayerMutationLock {
+        private final ReentrantLock lock = new ReentrantLock();
+        private int references;
+
+        private void retain() {
+            references++;
+        }
+
+        private boolean release() {
+            references--;
+            return references == 0;
+        }
+
+        private void lock() {
+            lock.lock();
+        }
+
+        private void unlock() {
+            lock.unlock();
+        }
     }
 }

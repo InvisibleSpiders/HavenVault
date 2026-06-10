@@ -13,8 +13,16 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -163,6 +171,45 @@ class StorageSlotRepositoryTest {
                 emptySlot(playerId, 2),
                 emptySlot(playerId, 3)
             );
+    }
+
+    @Test
+    void concurrentAddSlotsForSamePlayerGrantsEverySlot() throws Exception {
+        int grants = 24;
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("concurrent-add-slots.db")
+        );
+        repository.setSlotCount(playerId, 0);
+        ExecutorService executor = Executors.newFixedThreadPool(grants);
+        CountDownLatch ready = new CountDownLatch(grants);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try {
+            List<CompletableFuture<Void>> futures = IntStream.range(0, grants)
+                .mapToObj(ignored -> CompletableFuture.runAsync(() -> {
+                    ready.countDown();
+                    await(start);
+                    try {
+                        repository.addSlots(playerId, 1);
+                    } catch (SQLException exception) {
+                        throw new CompletionException(exception);
+                    }
+                }, executor))
+                .toList();
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
+                .get(10, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+
+        assertThat(repository.findSlots(playerId))
+            .extracting(StorageSlotRecord::slotIndex)
+            .containsExactlyElementsOf(IntStream.range(0, grants).boxed().toList());
     }
 
     @Test
@@ -352,6 +399,15 @@ class StorageSlotRepositoryTest {
             statement.setString(2, playerId.toString());
             statement.setInt(3, slotIndex);
             statement.executeUpdate();
+        }
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new CompletionException(exception);
         }
     }
 
