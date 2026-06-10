@@ -1,0 +1,71 @@
+name: HavenVault
+version: ${version}
+main: dev.invisiblespiders.havenvault.plugin.HavenVaultPlugin
+api-version: '1.21'
+authors:
+  - InvisibleSpiders
+depend:
+  - HavenCore
+commands:
+  vault:
+    description: Opens the primary HavenVault command surface.
+    usage: /vault
+    aliases:
+      - havenvault
+    permission: havenvault.use
+  storage:
+    description: Opens virtual item storage.
+    usage: /storage
+    aliases:
+      - store
+    permission: havenvault.storage
+  bank:
+    description: Opens the player bank.
+    usage: /bank
+    aliases:
+      - vbank
+    permission: havenvault.bank
+  armory:
+    description: Opens saved gear and set management.
+    usage: /armory
+    aliases:
+      - gear
+      - sets
+    permission: havenvault.armory
+  deposit:
+    description: Deposits eligible items or currency into HavenVault systems.
+    usage: /deposit
+    permission: havenvault.bank
+permissions:
+  havenvault.use:
+    description: Allows use of the primary HavenVault command surface.
+    default: true
+  havenvault.storage:
+    description: Allows use of virtual item storage.
+    default: true
+  havenvault.bank:
+    description: Allows use of the player bank.
+    default: true
+  havenvault.armory:
+    description: Allows use of armory gear sets.
+    default: true
+  havenvault.admin.storage:
+    description: Allows administration of virtual item storage.
+    default: op
+  havenvault.admin.bank:
+    description: Allows administration of player bank systems.
+    default: op
+  havenvault.admin.armory:
+    description: Allows administration of armory gear sets.
+    default: op
+  havenvault.admin.backup:
+    description: Allows administration of HavenVault backups.
+    default: op
+  havenvault.admin:
+    description: Grants administrative access to HavenVault systems.
+    default: op
+    children:
+      havenvault.admin.storage: true
+      havenvault.admin.bank: true
+      havenvault.admin.armory: true
+      havenvault.admin.backup: true
