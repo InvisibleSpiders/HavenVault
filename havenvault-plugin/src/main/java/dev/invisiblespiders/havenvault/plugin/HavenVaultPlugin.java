@@ -23,8 +23,10 @@ public final class HavenVaultPlugin extends JavaPlugin {
             HavenDataSource havenDataSource = HavenAPI.get(HavenDataSource.class);
             HavenVaultMigrations.register(havenDataSource, this);
         } catch (SQLException exception) {
-            getLogger().severe("Failed to migrate HavenVault database: " + exception.getMessage());
-            getServer().getPluginManager().disablePlugin(this);
+            handleMigrationFailure(exception);
+            return;
+        } catch (RuntimeException exception) {
+            handleMigrationFailure(exception);
             return;
         }
 
@@ -48,6 +50,11 @@ public final class HavenVaultPlugin extends JavaPlugin {
         );
 
         getLogger().info("HavenVault enabled.");
+    }
+
+    private void handleMigrationFailure(Exception exception) {
+        getLogger().severe("Failed to migrate HavenVault database: " + exception.getMessage());
+        getServer().getPluginManager().disablePlugin(this);
     }
 
     @Override
