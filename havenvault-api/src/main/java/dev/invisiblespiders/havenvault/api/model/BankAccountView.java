@@ -3,6 +3,7 @@ package dev.invisiblespiders.havenvault.api.model;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 public record BankAccountView(
@@ -11,7 +12,7 @@ public record BankAccountView(
     BigDecimal balanceCap,
     BigDecimal currentInterestRate,
     int streakDays,
-    LocalDate lastAccrualDate
+    Optional<LocalDate> lastAccrualDate
 ) {
     public BankAccountView {
         Objects.requireNonNull(playerId, "playerId");

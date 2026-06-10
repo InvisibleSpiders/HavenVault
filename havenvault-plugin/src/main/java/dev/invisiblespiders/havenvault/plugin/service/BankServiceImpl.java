@@ -5,11 +5,10 @@ import dev.invisiblespiders.havenvault.api.model.VaultFailure;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class BankServiceImpl implements HavenVaultBankService {
-    private static final LocalDate DEFAULT_LAST_ACCRUAL_DATE = LocalDate.of(1970, 1, 1);
     private static final String ECONOMY_NOT_INITIALIZED =
         "HavenCore economy is not initialized.";
 
@@ -30,7 +29,7 @@ public final class BankServiceImpl implements HavenVaultBankService {
 
     @Override
     public VaultResult<BankAccountView> accrueForLogin(UUID playerId) {
-        return VaultResult.success(defaultAccount(playerId));
+        return economyFailure();
     }
 
     private static BankAccountView defaultAccount(UUID playerId) {
@@ -40,7 +39,7 @@ public final class BankServiceImpl implements HavenVaultBankService {
             BigDecimal.ZERO,
             BigDecimal.ZERO,
             0,
-            DEFAULT_LAST_ACCRUAL_DATE
+            Optional.empty()
         );
     }
 

@@ -33,9 +33,9 @@ commands:
       - sets
     permission: havenvault.armory
   deposit:
-    description: Deposits eligible items or currency into HavenVault systems.
+    description: Deposits eligible inventory items into virtual storage.
     usage: /deposit
-    permission: havenvault.bank
+    permission: havenvault.storage
 permissions:
   havenvault.use:
     description: Allows use of the primary HavenVault command surface.

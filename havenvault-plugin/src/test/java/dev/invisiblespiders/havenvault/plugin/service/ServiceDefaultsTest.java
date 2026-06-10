@@ -7,7 +7,6 @@ import dev.invisiblespiders.havenvault.api.model.Capacity;
 import dev.invisiblespiders.havenvault.api.model.VaultFailure;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -36,14 +35,11 @@ class ServiceDefaultsTest {
         assertThat(account.balanceCap()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(account.currentInterestRate()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(account.streakDays()).isZero();
-        assertThat(account.lastAccrualDate()).isEqualTo(LocalDate.of(1970, 1, 1));
+        assertThat(account.lastAccrualDate()).isEmpty();
 
         assertEconomyFailure(service.deposit(PLAYER_ID, BigDecimal.ONE));
         assertEconomyFailure(service.withdraw(PLAYER_ID, BigDecimal.ONE));
-
-        VaultResult<BankAccountView> loginAccrual = service.accrueForLogin(PLAYER_ID);
-        assertThat(loginAccrual.succeeded()).isTrue();
-        assertThat(loginAccrual.value()).contains(account);
+        assertEconomyFailure(service.accrueForLogin(PLAYER_ID));
     }
 
     @Test

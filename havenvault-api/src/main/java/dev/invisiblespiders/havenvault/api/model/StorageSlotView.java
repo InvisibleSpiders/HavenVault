@@ -13,7 +13,7 @@ public record StorageSlotView(
 ) {
     public StorageSlotView {
         Objects.requireNonNull(playerId, "playerId");
-        itemFingerprint = itemFingerprint == null ? Optional.empty() : itemFingerprint;
+        Objects.requireNonNull(itemFingerprint, "itemFingerprint");
         Objects.requireNonNull(capacity, "capacity");
     }
 }
