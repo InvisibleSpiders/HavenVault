@@ -17,17 +17,22 @@ import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotRep
 import dev.invisiblespiders.havenvault.plugin.service.ArmoryServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
+import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class HavenVaultPlugin extends JavaPlugin {
 
-    private static final int BACKUP_CHECK_TICKS = 6000; // 5 minutes
+    private static final int BACKUP_CHECK_TICKS = 6000;
 
     @Override
     public void onEnable() {
@@ -44,36 +49,41 @@ public final class HavenVaultPlugin extends JavaPlugin {
             return;
         }
 
+        StorageServiceImpl storageService = new StorageServiceImpl(storageRepository);
+
         getServer().getServicesManager().register(
-            HavenVaultStorageService.class,
-            new StorageServiceImpl(storageRepository),
-            this,
-            ServicePriority.Normal
-        );
+            HavenVaultStorageService.class, storageService, this, ServicePriority.Normal);
         getServer().getServicesManager().register(
-            HavenVaultBankService.class,
-            new BankServiceImpl(),
-            this,
-            ServicePriority.Normal
-        );
+            HavenVaultBankService.class, new BankServiceImpl(), this, ServicePriority.Normal);
         getServer().getServicesManager().register(
-            HavenVaultArmoryService.class,
-            new ArmoryServiceImpl(),
-            this,
-            ServicePriority.Normal
-        );
+            HavenVaultArmoryService.class, new ArmoryServiceImpl(), this, ServicePriority.Normal);
+
+        new ItemBlacklist(getConfig(), getLogger());
 
         BackupManager backupManager = createBackupManager(storageRepository);
-        Objects.requireNonNull(getCommand("vault"), "vault command not registered in plugin.yml")
-            .setExecutor(new VaultCommand(this, backupManager));
+        VaultCommand vaultCommand = new VaultCommand(
+            this, backupManager, storageService, this::resolvePlayer);
 
-        getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
+        Objects.requireNonNull(getCommand("vault"), "vault command not in plugin.yml")
+            .setExecutor(vaultCommand);
+        Objects.requireNonNull(getCommand("vault")).setTabCompleter(vaultCommand);
+
+        getServer().getScheduler().runTaskTimerAsynchronously(this, () ->
             backupManager.runScheduledBackup().stream()
                 .filter(r -> r.status() == dev.invisiblespiders.havenvault.plugin.backup.BackupStatus.FAILED)
-                .forEach(r -> getLogger().warning("Backup failed for system '" + r.systemName() + "': " + r.errorMessage()));
-        }, BACKUP_CHECK_TICKS, BACKUP_CHECK_TICKS);
+                .forEach(r -> getLogger().warning(
+                    "Backup failed for " + r.systemName() + ": " + r.errorMessage())),
+            BACKUP_CHECK_TICKS, BACKUP_CHECK_TICKS);
 
         getLogger().info("HavenVault enabled.");
+    }
+
+    @SuppressWarnings("deprecation")
+    private Optional<UUID> resolvePlayer(String name) {
+        Player online = getServer().getPlayerExact(name);
+        if (online != null) return Optional.of(online.getUniqueId());
+        OfflinePlayer offline = getServer().getOfflinePlayer(name);
+        return offline.hasPlayedBefore() ? Optional.of(offline.getUniqueId()) : Optional.empty();
     }
 
     private BackupManager createBackupManager(StorageSlotRepository storageRepository) {
