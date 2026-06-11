@@ -74,6 +74,11 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         HavenEconomyService economyService = resolveEconomy();
 
+        String bankCurrencyId = getConfig().getString("bank.economy.currency-id", "");
+        if (economyService != null && !bankCurrencyId.isBlank()) {
+            economyService.setMoneyCurrencyId(bankCurrencyId);
+        }
+
         BankInterestConfig bankConfig = BankInterestConfig.from(getConfig());
         BankInterestEngine interestEngine =
             new BankInterestEngine(bankConfig, Clock.system(bankConfig.zoneId()));
