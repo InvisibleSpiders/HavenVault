@@ -9,11 +9,13 @@ public record StorageSlotView(
     int slotIndex,
     Optional<String> itemFingerprint,
     long quantity,
-    Capacity capacity
+    Capacity capacity,
+    Optional<byte[]> itemBlob
 ) {
     public StorageSlotView {
         Objects.requireNonNull(playerId, "playerId");
         Objects.requireNonNull(itemFingerprint, "itemFingerprint");
         Objects.requireNonNull(capacity, "capacity");
+        Objects.requireNonNull(itemBlob, "itemBlob");
     }
 }

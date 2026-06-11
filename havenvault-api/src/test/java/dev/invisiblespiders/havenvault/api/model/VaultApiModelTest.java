@@ -66,7 +66,8 @@ class VaultApiModelTest {
             0,
             Optional.empty(),
             0,
-            Capacity.limited(100)
+            Capacity.limited(100),
+            Optional.empty()
         );
 
         assertThat(empty.itemFingerprint()).isEmpty();
@@ -75,7 +76,8 @@ class VaultApiModelTest {
             0,
             null,
             0,
-            Capacity.limited(100)
+            Capacity.limited(100),
+            Optional.empty()
         ))
             .isInstanceOf(NullPointerException.class)
             .hasMessageContaining("itemFingerprint");

@@ -45,7 +45,8 @@ class StorageSlotRepositoryTest {
                 0,
                 Optional.empty(),
                 0,
-                Capacity.unlimited()
+                Capacity.unlimited(),
+                Optional.empty()
             ));
         assertThatNullPointerException()
             .isThrownBy(() -> new StorageSlotRecord(
@@ -53,7 +54,8 @@ class StorageSlotRepositoryTest {
                 0,
                 null,
                 0,
-                Capacity.unlimited()
+                Capacity.unlimited(),
+                Optional.empty()
             ));
         assertThatNullPointerException()
             .isThrownBy(() -> new StorageSlotRecord(
@@ -61,7 +63,8 @@ class StorageSlotRepositoryTest {
                 0,
                 Optional.empty(),
                 0,
-                null
+                null,
+                Optional.empty()
             ));
         assertThatNullPointerException()
             .isThrownBy(() -> new StorageSlotRepository(null));
@@ -102,14 +105,16 @@ class StorageSlotRepositoryTest {
                     0,
                     Optional.empty(),
                     0,
-                    Capacity.limited(64)
+                    Capacity.limited(64),
+                    Optional.empty()
                 ),
                 new StorageSlotRecord(
                     playerId,
                     2,
                     Optional.empty(),
                     0,
-                    Capacity.unlimited()
+                    Capacity.unlimited(),
+                    Optional.empty()
                 )
             );
     }
@@ -535,7 +540,8 @@ class StorageSlotRepositoryTest {
             slotIndex,
             Optional.empty(),
             0,
-            Capacity.unlimited()
+            Capacity.unlimited(),
+            Optional.empty()
         );
     }
 
@@ -545,7 +551,8 @@ class StorageSlotRepositoryTest {
             slotIndex,
             Optional.of("occupied"),
             1,
-            Capacity.unlimited()
+            Capacity.unlimited(),
+            Optional.empty()
         );
     }
 
@@ -559,7 +566,8 @@ class StorageSlotRepositoryTest {
             slotIndex,
             Optional.empty(),
             0,
-            capacity
+            capacity,
+            Optional.empty()
         );
     }
 }

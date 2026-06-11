@@ -2,12 +2,18 @@ package dev.invisiblespiders.havenvault.plugin.menu;
 
 import dev.invisiblespiders.havenvault.api.model.StorageSlotView;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 public final class StorageMenu {
 
@@ -45,19 +51,30 @@ public final class StorageMenu {
         player.openInventory(inv);
     }
 
-    private static org.bukkit.inventory.ItemStack slotItem(
-        StorageSlotView slot, GuiSettings.StorageGui gui
-    ) {
+    private static ItemStack slotItem(StorageSlotView slot, GuiSettings.StorageGui gui) {
         if (slot.itemFingerprint().isEmpty() || slot.quantity() == 0) {
-            return gui.filler.build();
+            return gui.emptySlot.build();
         }
         String cap = slot.capacity().isUnlimited()
             ? "unlimited"
             : String.valueOf(slot.capacity().limit().getAsLong());
-        return gui.slotItem.build(Map.of(
+
+        Optional<ItemStack> stored = slot.itemBlob().map(ItemIdentity::fromBlob);
+        Material material = stored.map(ItemStack::getType).orElse(gui.slotItem.material());
+        String itemName = stored.map(StorageMenu::friendlyName).orElse("Unknown");
+
+        return gui.slotItem.buildWith(material, Map.of(
             "slot_index", String.valueOf(slot.slotIndex()),
             "quantity",   String.valueOf(slot.quantity()),
-            "capacity",   cap
+            "capacity",   cap,
+            "item_name",  itemName
         ));
+    }
+
+    private static String friendlyName(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null && meta.hasDisplayName()) return meta.getDisplayName();
+        String raw = item.getType().name().replace('_', ' ').toLowerCase(Locale.ROOT);
+        return Character.toUpperCase(raw.charAt(0)) + raw.substring(1);
     }
 }
