@@ -7,7 +7,8 @@
 # Optional per-button properties (omit to use defaults):
 #   custom-model-data: <int>   resource-pack model override (0 = unset)
 #   glow: true                 adds enchantment shimmer without showing enchantments
-#   item-flags:                list of flags to hide tooltip sections
+#   hide-tooltip: true         hides the entire tooltip on hover (no name, lore, or attributes shown)
+#   item-flags:                list of flags to hide individual tooltip sections
 #     - HIDE_ATTRIBUTES
 #     - HIDE_ENCHANTS
 #     - HIDE_ADDITIONAL_TOOLTIP

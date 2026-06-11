@@ -37,18 +37,20 @@ public final class GuiSettings {
         List<String> lore,
         int customModelData,
         boolean glow,
+        boolean hideTooltip,
         Set<ItemFlag> itemFlags
     ) {
 
         public static ButtonConfig from(
             ConfigurationSection sec, Material defMat, String defName, List<String> defLore
         ) {
-            if (sec == null) return new ButtonConfig(defMat, defName, defLore, 0, false, Set.of());
+            if (sec == null) return new ButtonConfig(defMat, defName, defLore, 0, false, false, Set.of());
             Material mat = Material.matchMaterial(sec.getString("material", defMat.name()));
             if (mat == null) mat = defMat;
             List<String> cfgLore = sec.getStringList("lore");
             int cmd = sec.getInt("custom-model-data", 0);
             boolean glow = sec.getBoolean("glow", false);
+            boolean hideTooltip = sec.getBoolean("hide-tooltip", false);
             Set<ItemFlag> flags = sec.getStringList("item-flags").stream()
                 .map(s -> {
                     try { return ItemFlag.valueOf(s.toUpperCase()); }
@@ -62,6 +64,7 @@ public final class GuiSettings {
                 cfgLore.isEmpty() ? defLore : cfgLore,
                 cmd,
                 glow,
+                hideTooltip,
                 flags
             );
         }
@@ -77,6 +80,7 @@ public final class GuiSettings {
                 if (!resolved.isEmpty()) meta.setLore(resolved);
                 if (customModelData > 0) meta.setCustomModelData(customModelData);
                 if (glow) meta.setEnchantmentGlintOverride(true);
+                if (hideTooltip) meta.setHideTooltip(true);
                 if (!itemFlags.isEmpty()) meta.addItemFlags(itemFlags.toArray(new ItemFlag[0]));
                 item.setItemMeta(meta);
             }
