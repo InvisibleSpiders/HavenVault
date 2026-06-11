@@ -6,6 +6,7 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
 import dev.invisiblespiders.havenvault.plugin.menu.ArmoryMenu;
 import dev.invisiblespiders.havenvault.plugin.menu.ArmoryMenuListener;
+import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -20,10 +21,16 @@ public final class ArmoryCommand implements CommandExecutor, TabCompleter {
 
     private final HavenVaultArmoryService armoryService;
     private final ArmoryItemValidator validator;
+    private final GuiSettings.ArmoryGui gui;
 
-    public ArmoryCommand(HavenVaultArmoryService armoryService, ArmoryItemValidator validator) {
+    public ArmoryCommand(
+        HavenVaultArmoryService armoryService,
+        ArmoryItemValidator validator,
+        GuiSettings.ArmoryGui gui
+    ) {
         this.armoryService = Objects.requireNonNull(armoryService, "armoryService");
         this.validator = Objects.requireNonNull(validator, "validator");
+        this.gui = Objects.requireNonNull(gui, "gui");
     }
 
     @Override
@@ -33,7 +40,7 @@ public final class ArmoryCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length == 0) {
-            ArmoryMenu.open(player, armoryService);
+            ArmoryMenu.open(player, armoryService, gui);
             return true;
         }
         switch (args[0].toLowerCase()) {

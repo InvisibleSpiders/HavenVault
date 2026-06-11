@@ -25,6 +25,7 @@ import dev.invisiblespiders.havenvault.plugin.command.StorageCommand;
 import dev.invisiblespiders.havenvault.plugin.command.UpgradesCommand;
 import dev.invisiblespiders.havenvault.plugin.command.VaultCommand;
 import dev.invisiblespiders.havenvault.plugin.menu.ArmoryMenuListener;
+import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.menu.StorageMenuListener;
 import dev.invisiblespiders.havenvault.plugin.persistence.HavenVaultMigrations;
 import dev.invisiblespiders.havenvault.plugin.persistence.bank.BankAccountRepository;
@@ -55,6 +56,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         saveResource("messages.yml", false);
+        saveResource("gui.yml", false);
 
         StorageSlotRepository storageRepository;
         BankAccountRepository bankRepository;
@@ -101,13 +103,16 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         YamlConfiguration messages = YamlConfiguration.loadConfiguration(
             getDataFolder().toPath().resolve("messages.yml").toFile());
+        YamlConfiguration guiConfig = YamlConfiguration.loadConfiguration(
+            getDataFolder().toPath().resolve("gui.yml").toFile());
+        GuiSettings gui = GuiSettings.from(guiConfig);
 
         getServer().getPluginManager().registerEvents(
-            new StorageMenuListener(storageService), this);
+            new StorageMenuListener(storageService, gui.storage), this);
         getServer().getPluginManager().registerEvents(
             new BankLoginListener(bankService, messages), this);
         getServer().getPluginManager().registerEvents(
-            new ArmoryMenuListener(armoryService, armoryValidator), this);
+            new ArmoryMenuListener(armoryService, armoryValidator, gui.armory), this);
 
         BackupManager backupManager = createBackupManager(storageRepository, bankRepository, armoryRepository);
         VaultCommand vaultCommand = new VaultCommand(
@@ -117,7 +122,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
             .setExecutor(vaultCommand);
         Objects.requireNonNull(getCommand("vault")).setTabCompleter(vaultCommand);
         Objects.requireNonNull(getCommand("storage"), "storage command not in plugin.yml")
-            .setExecutor(new StorageCommand(storageService));
+            .setExecutor(new StorageCommand(storageService, gui.storage));
         Objects.requireNonNull(getCommand("deposit"), "deposit command not in plugin.yml")
             .setExecutor(new DepositCommand(storageService, itemBlacklist));
 
@@ -131,7 +136,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
             .setExecutor(upgradesCommand);
         Objects.requireNonNull(getCommand("upgrades")).setTabCompleter(upgradesCommand);
 
-        ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, armoryValidator);
+        ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, armoryValidator, gui.armory);
         Objects.requireNonNull(getCommand("armory"), "armory command not in plugin.yml")
             .setExecutor(armoryCommand);
         Objects.requireNonNull(getCommand("armory")).setTabCompleter(armoryCommand);

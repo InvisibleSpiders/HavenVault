@@ -1,0 +1,67 @@
+# HavenVault GUI Configuration
+# Use & for color codes  (&a green, &6 gold, &l bold, etc.)
+# Placeholders:
+#   storage: {page}, {total_pages}, {slot_index}, {quantity}, {capacity}
+#   armory:  {slot_count}, {set_name}, {set_index}
+
+gui:
+  storage:
+    title: "Storage (Page {page}/{total_pages})"
+
+    filler:
+      material: GRAY_STAINED_GLASS_PANE
+      name: " "
+
+    slot-item:
+      material: PAPER
+      name: "Slot {slot_index} — {quantity} stored"
+      lore:
+        - "Capacity: {capacity}"
+        - "Shift-click to withdraw"
+
+    nav-prev:
+      slot: 45
+      material: ARROW
+      name: "Previous Page"
+
+    nav-next:
+      slot: 53
+      material: ARROW
+      name: "Next Page"
+
+  armory:
+    title: "&5Armory"
+    info-slot: 4
+    close-slot: 49
+    set-slots: [21, 22, 23, 30, 31, 32, 39, 40, 41]
+
+    filler:
+      material: GRAY_STAINED_GLASS_PANE
+      name: " "
+
+    no-slot-filler:
+      material: BLACK_STAINED_GLASS_PANE
+      name: " "
+
+    close-button:
+      material: BARRIER
+      name: "&cClose"
+
+    info-item:
+      material: ARMOR_STAND
+      name: "&5&lArmory"
+      lore:
+        - "&7Slots: &f{slot_count}"
+
+    occupied-set:
+      material: IRON_CHESTPLATE
+      name: "&b{set_name}"
+      lore:
+        - "&eLeft-click &7to equip"
+        - "&cShift-click &7to clear"
+
+    empty-set:
+      material: GRAY_WOOL
+      name: "&7Empty Slot {set_index}"
+      lore:
+        - "&eClick &7to save current gear"
