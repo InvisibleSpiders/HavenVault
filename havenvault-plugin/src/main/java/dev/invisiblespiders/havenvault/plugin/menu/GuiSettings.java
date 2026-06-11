@@ -2,10 +2,13 @@ package dev.invisiblespiders.havenvault.plugin.menu;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
@@ -28,19 +31,38 @@ public final class GuiSettings {
 
     // ──────────── ButtonConfig ────────────
 
-    public record ButtonConfig(Material material, String name, List<String> lore) {
+    public record ButtonConfig(
+        Material material,
+        String name,
+        List<String> lore,
+        int customModelData,
+        boolean glow,
+        Set<ItemFlag> itemFlags
+    ) {
 
         public static ButtonConfig from(
             ConfigurationSection sec, Material defMat, String defName, List<String> defLore
         ) {
-            if (sec == null) return new ButtonConfig(defMat, defName, defLore);
+            if (sec == null) return new ButtonConfig(defMat, defName, defLore, 0, false, Set.of());
             Material mat = Material.matchMaterial(sec.getString("material", defMat.name()));
             if (mat == null) mat = defMat;
             List<String> cfgLore = sec.getStringList("lore");
+            int cmd = sec.getInt("custom-model-data", 0);
+            boolean glow = sec.getBoolean("glow", false);
+            Set<ItemFlag> flags = sec.getStringList("item-flags").stream()
+                .map(s -> {
+                    try { return ItemFlag.valueOf(s.toUpperCase()); }
+                    catch (IllegalArgumentException e) { return null; }
+                })
+                .filter(f -> f != null)
+                .collect(Collectors.toUnmodifiableSet());
             return new ButtonConfig(
                 mat,
                 sec.getString("name", defName),
-                cfgLore.isEmpty() ? defLore : cfgLore
+                cfgLore.isEmpty() ? defLore : cfgLore,
+                cmd,
+                glow,
+                flags
             );
         }
 
@@ -53,6 +75,9 @@ public final class GuiSettings {
                     .map(line -> color(replace(line, vars)))
                     .toList();
                 if (!resolved.isEmpty()) meta.setLore(resolved);
+                if (customModelData > 0) meta.setCustomModelData(customModelData);
+                if (glow) meta.setEnchantmentGlintOverride(true);
+                if (!itemFlags.isEmpty()) meta.addItemFlags(itemFlags.toArray(new ItemFlag[0]));
                 item.setItemMeta(meta);
             }
             return item;

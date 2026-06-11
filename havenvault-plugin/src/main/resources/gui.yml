@@ -3,6 +3,20 @@
 # Placeholders:
 #   storage: {page}, {total_pages}, {slot_index}, {quantity}, {capacity}
 #   armory:  {slot_count}, {set_name}, {set_index}
+#
+# Optional per-button properties (omit to use defaults):
+#   custom-model-data: <int>   resource-pack model override (0 = unset)
+#   glow: true                 adds enchantment shimmer without showing enchantments
+#   item-flags:                list of flags to hide tooltip sections
+#     - HIDE_ATTRIBUTES
+#     - HIDE_ENCHANTS
+#     - HIDE_ADDITIONAL_TOOLTIP
+#     - HIDE_UNBREAKABLE
+#     - HIDE_DESTROYS
+#     - HIDE_PLACED_ON
+#     - HIDE_DYE
+#     - HIDE_ARMOR_TRIM
+#     - HIDE_STORED_ENCHANTS
 
 gui:
   storage:
