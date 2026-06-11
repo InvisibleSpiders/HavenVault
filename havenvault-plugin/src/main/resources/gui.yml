@@ -78,11 +78,11 @@ gui:
       material: IRON_CHESTPLATE
       name: "&b{set_name}"
       lore:
-        - "&eLeft-click &7to equip"
-        - "&cShift-click &7to clear"
+        - "&eShift-click &7to equip (swap current gear to inventory)"
+        - "&fLeft-click &7to overwrite &8(click twice to confirm)"
 
     empty-set:
       material: GRAY_WOOL
       name: "&7Empty Slot {set_index}"
       lore:
-        - "&eClick &7to save current gear"
+        - "&eLeft-click &7to save current gear (removes from you)"
