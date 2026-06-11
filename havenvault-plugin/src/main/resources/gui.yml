@@ -1,7 +1,7 @@
 # HavenVault GUI Configuration
 # Use & for color codes  (&a green, &6 gold, &l bold, etc.)
 # Placeholders:
-#   storage: {page}, {total_pages}, {slot_index}, {quantity}, {capacity}
+#   storage: {page}, {total_pages}, {slot_index}, {quantity}, {capacity}, {item_name}
 #   armory:  {slot_count}, {set_name}, {set_index}
 #
 # Optional per-button properties (omit to use defaults):
@@ -27,12 +27,18 @@ gui:
       material: GRAY_STAINED_GLASS_PANE
       name: " "
 
+    empty-slot:
+      material: LIGHT_BLUE_STAINED_GLASS_PANE
+      name: "&7Available Slot"
+      lore:
+        - "&eShift-click &7to deposit an item here"
+
     slot-item:
       material: PAPER
-      name: "Slot {slot_index} — {quantity} stored"
+      name: "&f{item_name} &7— {quantity} stored"
       lore:
-        - "Capacity: {capacity}"
-        - "Shift-click to withdraw"
+        - "&7Capacity: &f{capacity}"
+        - "&eShift-click &7to withdraw"
 
     nav-prev:
       slot: 45

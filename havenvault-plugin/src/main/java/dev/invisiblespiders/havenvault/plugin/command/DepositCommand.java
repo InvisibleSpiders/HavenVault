@@ -70,6 +70,8 @@ public final class DepositCommand implements CommandExecutor {
 
         if (totalDeposited > 0) {
             player.sendMessage("§aDeposited §f" + totalDeposited + "§a item(s) into storage.");
+        } else if (!claimEmpty && slots.stream().anyMatch(s -> s.itemFingerprint().isEmpty())) {
+            player.sendMessage("§eNo matching slots. Use §f/deposit all§e to deposit into available slots.");
         } else {
             player.sendMessage("§eNo eligible items to deposit.");
         }

@@ -116,7 +116,14 @@ public final class StorageMenuListener implements Listener {
                 return;
             }
         }
-        player.sendMessage("No matching storage slot found. Use /deposit all to claim a new slot.");
+        // No fingerprint match — claim first empty slot (mirrors /deposit all for single item)
+        for (StorageSlotView slot : slots) {
+            if (slot.itemFingerprint().isEmpty()) {
+                tryDeposit(player, menuHolder, slot.slotIndex(), clicked);
+                return;
+            }
+        }
+        player.sendMessage("§eNo available storage slots.");
     }
 
     private void tryDeposit(Player player, StorageMenuHolder menuHolder, int slotIndex, ItemStack item) {

@@ -56,7 +56,7 @@ public final class StorageSlotRepository {
         """;
     private static final String FIND_SLOT_SQL = """
         SELECT player_id, slot_index, item_fingerprint, quantity,
-               capacity_limit, unlimited_capacity
+               capacity_limit, unlimited_capacity, item_blob
         FROM havenvault_storage_slots
         WHERE player_id = ?
           AND slot_index = ?
@@ -100,7 +100,8 @@ public final class StorageSlotRepository {
                         item_fingerprint,
                         quantity,
                         capacity_limit,
-                        unlimited_capacity
+                        unlimited_capacity,
+                        item_blob
                  FROM havenvault_storage_slots
                  ORDER BY player_id, slot_index
                  """);
@@ -124,7 +125,8 @@ public final class StorageSlotRepository {
                         item_fingerprint,
                         quantity,
                         capacity_limit,
-                        unlimited_capacity
+                        unlimited_capacity,
+                        item_blob
                  FROM havenvault_storage_slots
                  WHERE player_id = ?
                  ORDER BY slot_index
@@ -436,7 +438,8 @@ public final class StorageSlotRepository {
             resultSet.getInt("slot_index"),
             Optional.ofNullable(resultSet.getString("item_fingerprint")),
             resultSet.getLong("quantity"),
-            capacity(resultSet)
+            capacity(resultSet),
+            Optional.ofNullable(resultSet.getBytes("item_blob"))
         );
     }
 

@@ -70,7 +70,11 @@ public final class GuiSettings {
         }
 
         public ItemStack build(Map<String, String> vars) {
-            ItemStack item = new ItemStack(material);
+            return buildWith(material, vars);
+        }
+
+        public ItemStack buildWith(Material overrideMaterial, Map<String, String> vars) {
+            ItemStack item = new ItemStack(overrideMaterial);
             ItemMeta meta = item.getItemMeta();
             if (meta != null) {
                 meta.setDisplayName(color(replace(name, vars)));
@@ -101,6 +105,7 @@ public final class GuiSettings {
 
         public final String titleTemplate;
         public final ButtonConfig filler;
+        public final ButtonConfig emptySlot;
         public final ButtonConfig slotItem;
         public final int navPrevSlot;
         public final ButtonConfig navPrev;
@@ -108,11 +113,12 @@ public final class GuiSettings {
         public final ButtonConfig navNext;
 
         public StorageGui(
-            String titleTemplate, ButtonConfig filler, ButtonConfig slotItem,
+            String titleTemplate, ButtonConfig filler, ButtonConfig emptySlot, ButtonConfig slotItem,
             int navPrevSlot, ButtonConfig navPrev, int navNextSlot, ButtonConfig navNext
         ) {
             this.titleTemplate = titleTemplate;
             this.filler = filler;
+            this.emptySlot = emptySlot;
             this.slotItem = slotItem;
             this.navPrevSlot = navPrevSlot;
             this.navPrev = navPrev;
@@ -137,8 +143,11 @@ public final class GuiSettings {
                 title,
                 ButtonConfig.from(sec(sec, "filler"),
                     Material.GRAY_STAINED_GLASS_PANE, " ", List.of()),
+                ButtonConfig.from(sec(sec, "empty-slot"),
+                    Material.LIGHT_BLUE_STAINED_GLASS_PANE, "&7Available Slot",
+                    List.of("&eShift-click &7to deposit an item here")),
                 ButtonConfig.from(sec(sec, "slot-item"),
-                    Material.PAPER, "Slot {slot_index} — {quantity} stored",
+                    Material.PAPER, "{item_name} — {quantity} stored",
                     List.of("Capacity: {capacity}", "Shift-click to withdraw")),
                 prevSlot,
                 ButtonConfig.from(sec(sec, "nav-prev"),

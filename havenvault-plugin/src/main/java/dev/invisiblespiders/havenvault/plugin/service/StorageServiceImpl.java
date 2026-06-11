@@ -143,7 +143,8 @@ public final class StorageServiceImpl implements HavenVaultStorageService {
             record.slotIndex(),
             record.itemFingerprint(),
             record.quantity(),
-            record.capacity()
+            record.capacity(),
+            record.itemBlob()
         );
     }
 
