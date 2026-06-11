@@ -51,18 +51,29 @@ public final class StorageMenu {
 
     static ItemStack buildSlotItem(StorageSlotView slot) {
         if (slot.itemFingerprint().isEmpty() || slot.quantity() == 0) {
-            return buildEmptyFiller();
+            return buildAssignedEmptySlot(slot.slotIndex());
         }
         ItemStack display = new ItemStack(Material.PAPER);
         ItemMeta meta = display.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName("Slot " + slot.slotIndex() + " — " + slot.quantity() + " stored");
+            meta.setDisplayName("§7Slot " + slot.slotIndex() + " §8— §f" + slot.quantity() + " stored");
             String cap = slot.capacity().isUnlimited() ? "unlimited"
                 : String.valueOf(slot.capacity().limit().getAsLong());
-            meta.setLore(List.of("Capacity: " + cap, "Shift-click to withdraw"));
+            meta.setLore(List.of("§7Capacity: §f" + cap, "§eShift-click §7to withdraw"));
             display.setItemMeta(meta);
         }
         return display;
+    }
+
+    private static ItemStack buildAssignedEmptySlot(int slotIndex) {
+        ItemStack item = new ItemStack(Material.LIME_STAINED_GLASS_PANE);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName("§aSlot " + slotIndex + " §7— Empty");
+            meta.setLore(List.of("§7Use §e/deposit §7to fill this slot"));
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 
     private static ItemStack buildEmptyFiller() {
