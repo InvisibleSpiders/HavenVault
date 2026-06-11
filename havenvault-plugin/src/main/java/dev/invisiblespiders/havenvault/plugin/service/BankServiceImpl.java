@@ -14,6 +14,7 @@ import dev.invisiblespiders.havenvault.plugin.persistence.bank.InsufficientBankB
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -130,6 +131,54 @@ public final class BankServiceImpl implements HavenVaultBankService {
                 accrual.accrualDate()
             );
             return VaultResult.success(toView(updated));
+        } catch (SQLException | RuntimeException e) {
+            return bankError(e);
+        }
+    }
+
+    @Override
+    public List<String> purchasedUpgrades(UUID playerId) {
+        Objects.requireNonNull(playerId, "playerId");
+        if (repository == null) return List.of();
+        try {
+            return repository.findPurchasedUpgrades(playerId);
+        } catch (SQLException e) {
+            return List.of();
+        }
+    }
+
+    @Override
+    public VaultResult<BankAccountView> recordUpgrade(UUID playerId, String upgradeId) {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(upgradeId, "upgradeId");
+        if (repository == null) return persistenceFailure();
+        try {
+            repository.recordUpgrade(playerId, upgradeId);
+            return VaultResult.success(toView(repository.getOrCreate(playerId)));
+        } catch (SQLException | RuntimeException e) {
+            return bankError(e);
+        }
+    }
+
+    @Override
+    public VaultResult<BankAccountView> setBalanceCap(UUID playerId, BigDecimal cap) {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(cap, "cap");
+        if (repository == null) return persistenceFailure();
+        try {
+            return VaultResult.success(toView(repository.setBalanceCap(playerId, cap)));
+        } catch (SQLException | RuntimeException e) {
+            return bankError(e);
+        }
+    }
+
+    @Override
+    public VaultResult<BankAccountView> increaseBankCap(UUID playerId, BigDecimal delta) {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(delta, "delta");
+        if (repository == null) return persistenceFailure();
+        try {
+            return VaultResult.success(toView(repository.increaseBankCap(playerId, delta)));
         } catch (SQLException | RuntimeException e) {
             return bankError(e);
         }

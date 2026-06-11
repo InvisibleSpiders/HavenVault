@@ -35,6 +35,51 @@ bank:
     max-balance: "1000000.00"
     daily-interest: "5000.00"
 
+upgrades:
+  bank-cap-1:
+    display-name: "Bank Cap I"
+    description: "Increases your max bank balance by 500,000."
+    requirements:
+      - type: money
+        amount: 25000
+    effects:
+      - type: bank-cap-increase
+        amount: "500000.00"
+  bank-cap-2:
+    display-name: "Bank Cap II"
+    description: "Increases your max bank balance by another 1,000,000."
+    requirements:
+      - type: money
+        amount: 100000
+      - type: items
+        material: DIAMOND
+        amount: 32
+    effects:
+      - type: bank-cap-increase
+        amount: "1000000.00"
+  extra-storage-1:
+    display-name: "Extra Storage I"
+    description: "Grants 9 additional storage slots."
+    requirements:
+      - type: items
+        material: DIAMOND
+        amount: 16
+    effects:
+      - type: storage-slots
+        count: 9
+  extra-storage-2:
+    display-name: "Extra Storage II"
+    description: "Grants 9 more storage slots."
+    requirements:
+      - type: items
+        material: EMERALD
+        amount: 16
+      - type: exp
+        levels: 30
+    effects:
+      - type: storage-slots
+        count: 9
+
 armory:
   enabled: true
   max-sets: 9

@@ -54,6 +54,28 @@ public final class BankAccountRepository {
         WHERE player_id = ?
         """;
 
+    private static final String INCREASE_BALANCE_CAP_SQL = """
+        UPDATE havenvault_bank_accounts
+        SET balance_cap = balance_cap + ?,
+            updated_at  = CURRENT_TIMESTAMP
+        WHERE player_id = ?
+        """;
+
+    private static final String INSERT_UPGRADE_SQL = """
+        INSERT INTO havenvault_bank_upgrades (player_id, upgrade_id)
+        SELECT ?, ?
+        WHERE NOT EXISTS (
+            SELECT 1 FROM havenvault_bank_upgrades
+            WHERE player_id = ? AND upgrade_id = ?
+        )
+        """;
+
+    private static final String FIND_UPGRADES_SQL = """
+        SELECT upgrade_id FROM havenvault_bank_upgrades
+        WHERE player_id = ?
+        ORDER BY purchased_at
+        """;
+
     private static final String FIND_ALL_ACCOUNTS_SQL = """
         SELECT player_id, balance, balance_cap, streak_days, rate_modifier, last_accrual_date
         FROM havenvault_bank_accounts
@@ -188,6 +210,48 @@ public final class BankAccountRepository {
             result[0] = findAccountInConnection(conn, playerId).orElseThrow();
         });
         return result[0];
+    }
+
+    public BankAccountRecord increaseBankCap(UUID playerId, BigDecimal delta) throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(delta, "delta");
+        BankAccountRecord[] result = {null};
+        inTransaction(conn -> {
+            getOrCreateInConnection(conn, playerId);
+            try (PreparedStatement ps = conn.prepareStatement(INCREASE_BALANCE_CAP_SQL)) {
+                ps.setBigDecimal(1, delta);
+                ps.setString(2, playerId.toString());
+                ps.executeUpdate();
+            }
+            result[0] = findAccountInConnection(conn, playerId).orElseThrow();
+        });
+        return result[0];
+    }
+
+    public void recordUpgrade(UUID playerId, String upgradeId) throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(upgradeId, "upgradeId");
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(INSERT_UPGRADE_SQL)) {
+            ps.setString(1, playerId.toString());
+            ps.setString(2, upgradeId);
+            ps.setString(3, playerId.toString());
+            ps.setString(4, upgradeId);
+            ps.executeUpdate();
+        }
+    }
+
+    public List<String> findPurchasedUpgrades(UUID playerId) throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        List<String> ids = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_UPGRADES_SQL)) {
+            ps.setString(1, playerId.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) ids.add(rs.getString("upgrade_id"));
+            }
+        }
+        return List.copyOf(ids);
     }
 
     public List<BankAccountRecord> findAllAccounts() throws SQLException {

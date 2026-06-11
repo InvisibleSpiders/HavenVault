@@ -40,6 +40,10 @@ class ServiceDefaultsTest {
         assertPersistenceFailure(service.deposit(PLAYER_ID, BigDecimal.ONE));
         assertPersistenceFailure(service.withdraw(PLAYER_ID, BigDecimal.ONE));
         assertPersistenceFailure(service.accrueForLogin(PLAYER_ID));
+        assertPersistenceFailure(service.recordUpgrade(PLAYER_ID, "test-upgrade"));
+        assertPersistenceFailure(service.setBalanceCap(PLAYER_ID, BigDecimal.ONE));
+        assertPersistenceFailure(service.increaseBankCap(PLAYER_ID, BigDecimal.ONE));
+        assertThat(service.purchasedUpgrades(PLAYER_ID)).isEmpty();
     }
 
     @Test

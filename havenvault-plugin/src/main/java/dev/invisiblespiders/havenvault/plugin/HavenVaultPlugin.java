@@ -16,9 +16,12 @@ import dev.invisiblespiders.havenvault.plugin.backup.UpgradesBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestConfig;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestEngine;
 import dev.invisiblespiders.havenvault.plugin.bank.BankLoginListener;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.command.BankCommand;
 import dev.invisiblespiders.havenvault.plugin.command.DepositCommand;
 import dev.invisiblespiders.havenvault.plugin.command.StorageCommand;
 import dev.invisiblespiders.havenvault.plugin.command.VaultCommand;
+import dev.invisiblespiders.havenvault.plugin.menu.BankMenuListener;
 import dev.invisiblespiders.havenvault.plugin.menu.StorageMenuListener;
 import dev.invisiblespiders.havenvault.plugin.persistence.HavenVaultMigrations;
 import dev.invisiblespiders.havenvault.plugin.persistence.bank.BankAccountRepository;
@@ -71,6 +74,8 @@ public final class HavenVaultPlugin extends JavaPlugin {
         BankServiceImpl bankService =
             new BankServiceImpl(bankRepository, economyService, interestEngine);
 
+        UpgradeRegistry upgradeRegistry = UpgradeRegistry.from(getConfig(), getLogger());
+
         getServer().getServicesManager().register(
             HavenVaultStorageService.class, storageService, this, ServicePriority.Normal);
         getServer().getServicesManager().register(
@@ -87,10 +92,12 @@ public final class HavenVaultPlugin extends JavaPlugin {
             new StorageMenuListener(storageService), this);
         getServer().getPluginManager().registerEvents(
             new BankLoginListener(bankService, messages), this);
+        getServer().getPluginManager().registerEvents(
+            new BankMenuListener(bankService, storageService, economyService, upgradeRegistry), this);
 
-        BackupManager backupManager = createBackupManager(storageRepository);
+        BackupManager backupManager = createBackupManager(storageRepository, bankRepository);
         VaultCommand vaultCommand = new VaultCommand(
-            this, backupManager, storageService, this::resolvePlayer);
+            this, backupManager, storageService, bankService, upgradeRegistry, this::resolvePlayer);
 
         Objects.requireNonNull(getCommand("vault"), "vault command not in plugin.yml")
             .setExecutor(vaultCommand);
@@ -99,6 +106,11 @@ public final class HavenVaultPlugin extends JavaPlugin {
             .setExecutor(new StorageCommand(storageService));
         Objects.requireNonNull(getCommand("deposit"), "deposit command not in plugin.yml")
             .setExecutor(new DepositCommand(storageService, itemBlacklist));
+
+        BankCommand bankCommand = new BankCommand(bankService, storageService, economyService, upgradeRegistry);
+        Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
+            .setExecutor(bankCommand);
+        Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
 
         getServer().getScheduler().runTaskTimerAsynchronously(this, () ->
             backupManager.runScheduledBackup().stream()
@@ -128,12 +140,15 @@ public final class HavenVaultPlugin extends JavaPlugin {
         return offline.hasPlayedBefore() ? Optional.of(offline.getUniqueId()) : Optional.empty();
     }
 
-    private BackupManager createBackupManager(StorageSlotRepository storageRepository) {
+    private BackupManager createBackupManager(
+        StorageSlotRepository storageRepository,
+        BankAccountRepository bankRepository
+    ) {
         Path backupRoot = getDataFolder().toPath().resolve("backups");
         int retainDays = getConfig().getInt("backups.retain-days", 14);
         List<BackupSystem> systems = List.of(
             new StorageBackupSystem(storageRepository),
-            new BankBackupSystem(),
+            new BankBackupSystem(bankRepository),
             new ArmoryBackupSystem(),
             new UpgradesBackupSystem()
         );

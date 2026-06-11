@@ -152,6 +152,44 @@ class BankAccountRepositoryTest {
         assertThat(result.balanceCap()).isEqualByComparingTo(new BigDecimal("50000.00"));
     }
 
+    @Test
+    void increaseBankCapAddsDelta() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        BankAccountRepository repo = new BankAccountRepository(migratedDataSource("increase-cap.db"));
+        repo.getOrCreate(playerId);
+
+        BankAccountRecord result = repo.increaseBankCap(playerId, new BigDecimal("500000.00"));
+
+        assertThat(result.balanceCap()).isEqualByComparingTo(new BigDecimal("1500000.00"));
+    }
+
+    @Test
+    void recordAndFindUpgrades() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        BankAccountRepository repo = new BankAccountRepository(migratedDataSource("upgrades.db"));
+        repo.getOrCreate(playerId);
+
+        assertThat(repo.findPurchasedUpgrades(playerId)).isEmpty();
+
+        repo.recordUpgrade(playerId, "bank-cap-1");
+        repo.recordUpgrade(playerId, "extra-storage-1");
+
+        assertThat(repo.findPurchasedUpgrades(playerId))
+            .containsExactly("bank-cap-1", "extra-storage-1");
+    }
+
+    @Test
+    void recordUpgradeIsIdempotent() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        BankAccountRepository repo = new BankAccountRepository(migratedDataSource("upgrade-idem.db"));
+        repo.getOrCreate(playerId);
+
+        repo.recordUpgrade(playerId, "bank-cap-1");
+        repo.recordUpgrade(playerId, "bank-cap-1"); // should not throw or duplicate
+
+        assertThat(repo.findPurchasedUpgrades(playerId)).hasSize(1);
+    }
+
     private DataSource migratedDataSource(String fileName) throws Exception {
         DataSource ds = new DriverManagerDataSource(
             "jdbc:sqlite:" + tempDir.resolve(fileName));
