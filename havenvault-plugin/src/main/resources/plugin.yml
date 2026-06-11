@@ -32,6 +32,10 @@ commands:
       - gear
       - sets
     permission: havenvault.armory
+  upgrades:
+    description: Opens the vault upgrades dialog.
+    usage: /upgrades
+    permission: havenvault.bank
   deposit:
     description: Deposits eligible inventory items into virtual storage.
     usage: /deposit

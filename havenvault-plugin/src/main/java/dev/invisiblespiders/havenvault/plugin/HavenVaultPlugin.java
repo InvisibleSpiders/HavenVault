@@ -22,9 +22,9 @@ import dev.invisiblespiders.havenvault.plugin.command.ArmoryCommand;
 import dev.invisiblespiders.havenvault.plugin.command.BankCommand;
 import dev.invisiblespiders.havenvault.plugin.command.DepositCommand;
 import dev.invisiblespiders.havenvault.plugin.command.StorageCommand;
+import dev.invisiblespiders.havenvault.plugin.command.UpgradesCommand;
 import dev.invisiblespiders.havenvault.plugin.command.VaultCommand;
 import dev.invisiblespiders.havenvault.plugin.menu.ArmoryMenuListener;
-import dev.invisiblespiders.havenvault.plugin.menu.BankMenuListener;
 import dev.invisiblespiders.havenvault.plugin.menu.StorageMenuListener;
 import dev.invisiblespiders.havenvault.plugin.persistence.HavenVaultMigrations;
 import dev.invisiblespiders.havenvault.plugin.persistence.bank.BankAccountRepository;
@@ -107,8 +107,6 @@ public final class HavenVaultPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(
             new BankLoginListener(bankService, messages), this);
         getServer().getPluginManager().registerEvents(
-            new BankMenuListener(bankService, storageService, economyService, upgradeRegistry), this);
-        getServer().getPluginManager().registerEvents(
             new ArmoryMenuListener(armoryService, armoryValidator), this);
 
         BackupManager backupManager = createBackupManager(storageRepository, bankRepository, armoryRepository);
@@ -127,6 +125,11 @@ public final class HavenVaultPlugin extends JavaPlugin {
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
+
+        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService, upgradeRegistry);
+        Objects.requireNonNull(getCommand("upgrades"), "upgrades command not in plugin.yml")
+            .setExecutor(upgradesCommand);
+        Objects.requireNonNull(getCommand("upgrades")).setTabCompleter(upgradesCommand);
 
         ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, armoryValidator);
         Objects.requireNonNull(getCommand("armory"), "armory command not in plugin.yml")

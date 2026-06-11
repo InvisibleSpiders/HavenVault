@@ -7,7 +7,7 @@ import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
-import dev.invisiblespiders.havenvault.plugin.menu.BankMenu;
+import dev.invisiblespiders.havenvault.plugin.dialog.BankDialog;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
@@ -43,7 +43,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length == 0) {
-            BankMenu.open(player, bankService, storageService, economy, upgradeRegistry);
+            BankDialog.show(player, bankService, storageService, economy, upgradeRegistry);
             return true;
         }
         switch (args[0].toLowerCase()) {
