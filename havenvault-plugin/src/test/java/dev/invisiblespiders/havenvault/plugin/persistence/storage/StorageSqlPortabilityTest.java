@@ -21,7 +21,8 @@ class StorageSqlPortabilityTest {
             .containsExactly(
                 "V1__foundation.sql",
                 "V2__storage_foundation.sql",
-                "V3__bank_foundation.sql"
+                "V3__bank_foundation.sql",
+                "V4__armory_foundation.sql"
             );
     }
 

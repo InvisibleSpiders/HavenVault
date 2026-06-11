@@ -8,6 +8,7 @@ import dev.invisiblespiders.havenvault.api.model.VaultFailure;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import java.math.BigDecimal;
 import java.util.UUID;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 
 class ServiceDefaultsTest {
@@ -55,6 +56,9 @@ class ServiceDefaultsTest {
         assertArmoryFailure(service.addSlots(PLAYER_ID, 1));
         assertArmoryFailure(service.removeSlots(PLAYER_ID, 1, false));
         assertArmoryFailure(service.rename(PLAYER_ID, 0, "Default"));
+        assertArmoryFailure(service.saveSet(PLAYER_ID, 0, "", new ItemStack[0]));
+        assertArmoryFailure(service.loadEquipment(PLAYER_ID, 0));
+        assertArmoryFailure(service.clearSet(PLAYER_ID, 0));
     }
 
     private static void assertStorageFailure(VaultResult<Void> result) {
