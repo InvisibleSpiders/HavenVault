@@ -2,20 +2,26 @@ package dev.invisiblespiders.havenvault.plugin;
 
 import dev.invisiblespiders.haven.api.HavenAPI;
 import dev.invisiblespiders.haven.api.service.HavenDataSource;
+import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.backup.ArmoryBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupManager;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupSystem;
+import dev.invisiblespiders.havenvault.plugin.backup.BackupStatus;
 import dev.invisiblespiders.havenvault.plugin.backup.BankBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.StorageBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.UpgradesBackupSystem;
+import dev.invisiblespiders.havenvault.plugin.bank.BankInterestConfig;
+import dev.invisiblespiders.havenvault.plugin.bank.BankInterestEngine;
+import dev.invisiblespiders.havenvault.plugin.bank.BankLoginListener;
 import dev.invisiblespiders.havenvault.plugin.command.DepositCommand;
 import dev.invisiblespiders.havenvault.plugin.command.StorageCommand;
 import dev.invisiblespiders.havenvault.plugin.command.VaultCommand;
 import dev.invisiblespiders.havenvault.plugin.menu.StorageMenuListener;
 import dev.invisiblespiders.havenvault.plugin.persistence.HavenVaultMigrations;
+import dev.invisiblespiders.havenvault.plugin.persistence.bank.BankAccountRepository;
 import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotRepository;
 import dev.invisiblespiders.havenvault.plugin.service.ArmoryServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
@@ -29,6 +35,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -43,10 +50,12 @@ public final class HavenVaultPlugin extends JavaPlugin {
         saveResource("messages.yml", false);
 
         StorageSlotRepository storageRepository;
+        BankAccountRepository bankRepository;
         try {
             HavenDataSource havenDataSource = HavenAPI.get(HavenDataSource.class);
             HavenVaultMigrations.register(havenDataSource, this);
             storageRepository = new StorageSlotRepository(havenDataSource.getDataSource());
+            bankRepository = new BankAccountRepository(havenDataSource.getDataSource());
         } catch (SQLException | RuntimeException exception) {
             handleMigrationFailure(exception);
             return;
@@ -54,17 +63,30 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         StorageServiceImpl storageService = new StorageServiceImpl(storageRepository);
 
+        HavenEconomyService economyService = resolveEconomy();
+
+        BankInterestConfig bankConfig = BankInterestConfig.from(getConfig());
+        BankInterestEngine interestEngine =
+            new BankInterestEngine(bankConfig, Clock.system(bankConfig.zoneId()));
+        BankServiceImpl bankService =
+            new BankServiceImpl(bankRepository, economyService, interestEngine);
+
         getServer().getServicesManager().register(
             HavenVaultStorageService.class, storageService, this, ServicePriority.Normal);
         getServer().getServicesManager().register(
-            HavenVaultBankService.class, new BankServiceImpl(), this, ServicePriority.Normal);
+            HavenVaultBankService.class, bankService, this, ServicePriority.Normal);
         getServer().getServicesManager().register(
             HavenVaultArmoryService.class, new ArmoryServiceImpl(), this, ServicePriority.Normal);
 
         ItemBlacklist itemBlacklist = new ItemBlacklist(getConfig(), getLogger());
 
+        YamlConfiguration messages = YamlConfiguration.loadConfiguration(
+            getDataFolder().toPath().resolve("messages.yml").toFile());
+
         getServer().getPluginManager().registerEvents(
             new StorageMenuListener(storageService), this);
+        getServer().getPluginManager().registerEvents(
+            new BankLoginListener(bankService, messages), this);
 
         BackupManager backupManager = createBackupManager(storageRepository);
         VaultCommand vaultCommand = new VaultCommand(
@@ -80,12 +102,22 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         getServer().getScheduler().runTaskTimerAsynchronously(this, () ->
             backupManager.runScheduledBackup().stream()
-                .filter(r -> r.status() == dev.invisiblespiders.havenvault.plugin.backup.BackupStatus.FAILED)
+                .filter(r -> r.status() == BackupStatus.FAILED)
                 .forEach(r -> getLogger().warning(
                     "Backup failed for " + r.systemName() + ": " + r.errorMessage())),
             BACKUP_CHECK_TICKS, BACKUP_CHECK_TICKS);
 
         getLogger().info("HavenVault enabled.");
+    }
+
+    private HavenEconomyService resolveEconomy() {
+        try {
+            return HavenAPI.get(HavenEconomyService.class);
+        } catch (RuntimeException e) {
+            getLogger().warning("Economy service unavailable — bank deposit/withdraw disabled: "
+                + e.getMessage());
+            return null;
+        }
     }
 
     @SuppressWarnings("deprecation")

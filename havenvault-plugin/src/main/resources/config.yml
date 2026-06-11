@@ -29,7 +29,8 @@ bank:
   max-offline-accrual-days: 7
   rates:
     daily-interest: "0.0100"
-    missed-day-penalty: "0.0200"
+    streak-step: "0.0010"
+    max-rate: "0.0500"
   caps:
     max-balance: "1000000.00"
     daily-interest: "5000.00"

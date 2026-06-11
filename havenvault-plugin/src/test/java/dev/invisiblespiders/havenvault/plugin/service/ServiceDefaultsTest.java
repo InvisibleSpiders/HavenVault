@@ -37,9 +37,9 @@ class ServiceDefaultsTest {
         assertThat(account.streakDays()).isZero();
         assertThat(account.lastAccrualDate()).isEmpty();
 
-        assertEconomyFailure(service.deposit(PLAYER_ID, BigDecimal.ONE));
-        assertEconomyFailure(service.withdraw(PLAYER_ID, BigDecimal.ONE));
-        assertEconomyFailure(service.accrueForLogin(PLAYER_ID));
+        assertPersistenceFailure(service.deposit(PLAYER_ID, BigDecimal.ONE));
+        assertPersistenceFailure(service.withdraw(PLAYER_ID, BigDecimal.ONE));
+        assertPersistenceFailure(service.accrueForLogin(PLAYER_ID));
     }
 
     @Test
@@ -63,6 +63,12 @@ class ServiceDefaultsTest {
         assertThat(result.succeeded()).isFalse();
         assertThat(result.failure()).contains(VaultFailure.ECONOMY_UNAVAILABLE);
         assertThat(result.message()).contains("HavenCore economy is not initialized");
+    }
+
+    private static void assertPersistenceFailure(VaultResult<BankAccountView> result) {
+        assertThat(result.succeeded()).isFalse();
+        assertThat(result.failure()).contains(VaultFailure.STORAGE_ERROR);
+        assertThat(result.message()).contains("Bank persistence is not initialized");
     }
 
     private static void assertArmoryFailure(VaultResult<?> result) {

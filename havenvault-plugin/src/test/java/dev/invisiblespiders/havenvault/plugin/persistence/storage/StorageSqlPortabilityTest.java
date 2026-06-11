@@ -18,7 +18,11 @@ class StorageSqlPortabilityTest {
         String migrationIndex = Files.readString(MIGRATIONS_INDEX);
 
         assertThat(migrationIndex.lines())
-            .containsExactly("V1__foundation.sql", "V2__storage_foundation.sql");
+            .containsExactly(
+                "V1__foundation.sql",
+                "V2__storage_foundation.sql",
+                "V3__bank_foundation.sql"
+            );
     }
 
     @Test
