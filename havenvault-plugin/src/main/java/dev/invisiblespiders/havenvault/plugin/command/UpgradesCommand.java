@@ -7,6 +7,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.dialog.UpgradesDialog;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -18,13 +19,13 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
     private final HavenVaultBankService bankService;
     private final HavenVaultStorageService storageService;
     private final HavenEconomyService economy;
-    private final UpgradeRegistry upgradeRegistry;
+    private final Supplier<UpgradeRegistry> upgradeRegistry;
 
     public UpgradesCommand(
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
-        UpgradeRegistry upgradeRegistry
+        Supplier<UpgradeRegistry> upgradeRegistry
     ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
@@ -38,7 +39,7 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§cPlayers only.");
             return true;
         }
-        UpgradesDialog.show(player, bankService, storageService, economy, upgradeRegistry);
+        UpgradesDialog.show(player, bankService, storageService, economy, upgradeRegistry.get());
         return true;
     }
 

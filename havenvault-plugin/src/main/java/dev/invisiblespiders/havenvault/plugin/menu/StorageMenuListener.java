@@ -5,6 +5,7 @@ import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
 import java.util.List;
+import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -18,9 +19,9 @@ import org.bukkit.inventory.ItemStack;
 public final class StorageMenuListener implements Listener {
 
     private final HavenVaultStorageService storageService;
-    private final GuiSettings.StorageGui gui;
+    private final Supplier<GuiSettings.StorageGui> gui;
 
-    public StorageMenuListener(HavenVaultStorageService storageService, GuiSettings.StorageGui gui) {
+    public StorageMenuListener(HavenVaultStorageService storageService, Supplier<GuiSettings.StorageGui> gui) {
         this.storageService = storageService;
         this.gui = gui;
     }
@@ -134,15 +135,16 @@ public final class StorageMenuListener implements Listener {
     }
 
     private void handleNavClick(Player player, StorageMenuHolder menuHolder, int slot) {
-        if (slot == gui.navPrevSlot) {
-            StorageMenu.open(player, storageService, menuHolder.page() - 1, gui);
-        } else if (slot == gui.navNextSlot) {
-            StorageMenu.open(player, storageService, menuHolder.page() + 1, gui);
+        GuiSettings.StorageGui g = gui.get();
+        if (slot == g.navPrevSlot) {
+            StorageMenu.open(player, storageService, menuHolder.page() - 1, g);
+        } else if (slot == g.navNextSlot) {
+            StorageMenu.open(player, storageService, menuHolder.page() + 1, g);
         }
     }
 
     private void refreshMenu(Player player, StorageMenuHolder menuHolder) {
-        StorageMenu.open(player, storageService, menuHolder.page(), gui);
+        StorageMenu.open(player, storageService, menuHolder.page(), gui.get());
     }
 
     private static int countFreeInventorySpace(Player player, int requestedAmount) {

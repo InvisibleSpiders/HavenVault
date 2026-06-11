@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -31,7 +32,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     private final HavenVaultStorageService storageService;
     private final HavenVaultBankService bankService;
     private final HavenVaultArmoryService armoryService;
-    private final UpgradeRegistry upgradeRegistry;
+    private final Supplier<UpgradeRegistry> upgradeRegistry;
     private final Function<String, Optional<UUID>> playerResolver;
 
     public VaultCommand(
@@ -40,7 +41,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         HavenVaultStorageService storageService,
         HavenVaultBankService bankService,
         HavenVaultArmoryService armoryService,
-        UpgradeRegistry upgradeRegistry,
+        Supplier<UpgradeRegistry> upgradeRegistry,
         Function<String, Optional<UUID>> playerResolver
     ) {
         this.plugin = plugin;
@@ -253,7 +254,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         }
         String playerName = args[3];
         String upgradeId = args[4];
-        UpgradeDefinition def = upgradeRegistry.find(upgradeId);
+        UpgradeDefinition def = upgradeRegistry.get().find(upgradeId);
         if (def == null) {
             sender.sendMessage("Unknown upgrade: " + upgradeId);
             return;
@@ -438,7 +439,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             };
         }
         if (args.length == 5 && args[2].equalsIgnoreCase("upgrade")) {
-            return upgradeRegistry.all().stream()
+            return upgradeRegistry.get().all().stream()
                 .map(UpgradeDefinition::id)
                 .filter(id -> id.startsWith(args[4].toLowerCase()))
                 .toList();

@@ -11,6 +11,7 @@ import dev.invisiblespiders.havenvault.plugin.dialog.BankDialog;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -22,13 +23,13 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
     private final HavenVaultBankService bankService;
     private final HavenVaultStorageService storageService;
     private final HavenEconomyService economy;
-    private final UpgradeRegistry upgradeRegistry;
+    private final Supplier<UpgradeRegistry> upgradeRegistry;
 
     public BankCommand(
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
-        UpgradeRegistry upgradeRegistry
+        Supplier<UpgradeRegistry> upgradeRegistry
     ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
@@ -43,7 +44,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length == 0) {
-            BankDialog.show(player, bankService, storageService, economy, upgradeRegistry);
+            BankDialog.show(player, bankService, storageService, economy, upgradeRegistry.get());
             return true;
         }
         switch (args[0].toLowerCase()) {

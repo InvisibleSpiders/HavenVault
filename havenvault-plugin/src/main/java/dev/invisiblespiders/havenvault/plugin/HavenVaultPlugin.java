@@ -3,6 +3,7 @@ package dev.invisiblespiders.havenvault.plugin;
 import dev.invisiblespiders.haven.api.HavenAPI;
 import dev.invisiblespiders.haven.api.service.HavenDataSource;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
+import dev.invisiblespiders.haven.api.service.HavenSuiteRegistry;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
@@ -35,6 +36,7 @@ import dev.invisiblespiders.havenvault.plugin.service.ArmoryServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
+import dev.invisiblespiders.havenvault.plugin.suite.VaultSuiteEntry;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -42,6 +44,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -51,6 +54,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class HavenVaultPlugin extends JavaPlugin {
 
     private static final int BACKUP_CHECK_TICKS = 6000;
+
+    private final AtomicReference<YamlConfiguration> messagesRef = new AtomicReference<>();
+    private final AtomicReference<GuiSettings> guiRef = new AtomicReference<>();
+    private final AtomicReference<ArmoryItemValidator> validatorRef = new AtomicReference<>();
+    private final AtomicReference<ItemBlacklist> blacklistRef = new AtomicReference<>();
+    private final AtomicReference<UpgradeRegistry> upgradeRegistryRef = new AtomicReference<>();
 
     @Override
     public void onEnable() {
@@ -107,36 +116,52 @@ public final class HavenVaultPlugin extends JavaPlugin {
             getDataFolder().toPath().resolve("gui.yml").toFile());
         GuiSettings gui = GuiSettings.from(guiConfig);
 
+        messagesRef.set(messages);
+        guiRef.set(gui);
+        validatorRef.set(armoryValidator);
+        blacklistRef.set(itemBlacklist);
+        upgradeRegistryRef.set(upgradeRegistry);
+
+        try {
+            HavenSuiteRegistry suiteRegistry =
+                HavenAPI.get(HavenSuiteRegistry.class);
+            suiteRegistry.register(new VaultSuiteEntry(
+                this, messagesRef, guiRef, validatorRef, blacklistRef, upgradeRegistryRef));
+        } catch (IllegalStateException e) {
+            getLogger().warning("HavenSuiteRegistry not available — reload via /haven reload will not work: "
+                + e.getMessage());
+        }
+
         getServer().getPluginManager().registerEvents(
-            new StorageMenuListener(storageService, gui.storage), this);
+            new StorageMenuListener(storageService, () -> guiRef.get().storage), this);
         getServer().getPluginManager().registerEvents(
-            new BankLoginListener(bankService, messages), this);
+            new BankLoginListener(bankService, messagesRef::get), this);
         getServer().getPluginManager().registerEvents(
-            new ArmoryMenuListener(armoryService, armoryValidator, gui.armory), this);
+            new ArmoryMenuListener(armoryService, validatorRef::get, () -> guiRef.get().armory), this);
 
         BackupManager backupManager = createBackupManager(storageRepository, bankRepository, armoryRepository);
         VaultCommand vaultCommand = new VaultCommand(
-            this, backupManager, storageService, bankService, armoryService, upgradeRegistry, this::resolvePlayer);
+            this, backupManager, storageService, bankService, armoryService, upgradeRegistryRef::get, this::resolvePlayer);
 
         Objects.requireNonNull(getCommand("vault"), "vault command not in plugin.yml")
             .setExecutor(vaultCommand);
         Objects.requireNonNull(getCommand("vault")).setTabCompleter(vaultCommand);
         Objects.requireNonNull(getCommand("storage"), "storage command not in plugin.yml")
-            .setExecutor(new StorageCommand(storageService, gui.storage));
+            .setExecutor(new StorageCommand(storageService, () -> guiRef.get().storage));
         Objects.requireNonNull(getCommand("deposit"), "deposit command not in plugin.yml")
-            .setExecutor(new DepositCommand(storageService, itemBlacklist));
+            .setExecutor(new DepositCommand(storageService, blacklistRef::get));
 
-        BankCommand bankCommand = new BankCommand(bankService, storageService, economyService, upgradeRegistry);
+        BankCommand bankCommand = new BankCommand(bankService, storageService, economyService, upgradeRegistryRef::get);
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
 
-        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService, upgradeRegistry);
+        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService, upgradeRegistryRef::get);
         Objects.requireNonNull(getCommand("upgrades"), "upgrades command not in plugin.yml")
             .setExecutor(upgradesCommand);
         Objects.requireNonNull(getCommand("upgrades")).setTabCompleter(upgradesCommand);
 
-        ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, armoryValidator, gui.armory);
+        ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, validatorRef::get, () -> guiRef.get().armory);
         Objects.requireNonNull(getCommand("armory"), "armory command not in plugin.yml")
             .setExecutor(armoryCommand);
         Objects.requireNonNull(getCommand("armory")).setTabCompleter(armoryCommand);
@@ -192,6 +217,10 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        try {
+            HavenSuiteRegistry suiteRegistry = HavenAPI.get(HavenSuiteRegistry.class);
+            suiteRegistry.unregister("HavenVault");
+        } catch (IllegalStateException ignored) {}
         getServer().getServicesManager().unregisterAll(this);
         getLogger().info("HavenVault disabled.");
     }

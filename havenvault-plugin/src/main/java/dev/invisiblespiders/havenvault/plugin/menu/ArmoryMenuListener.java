@@ -7,6 +7,7 @@ import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -18,13 +19,13 @@ import org.bukkit.inventory.PlayerInventory;
 public final class ArmoryMenuListener implements Listener {
 
     private final HavenVaultArmoryService armoryService;
-    private final ArmoryItemValidator validator;
-    private final GuiSettings.ArmoryGui gui;
+    private final Supplier<ArmoryItemValidator> validator;
+    private final Supplier<GuiSettings.ArmoryGui> gui;
 
     public ArmoryMenuListener(
         HavenVaultArmoryService armoryService,
-        ArmoryItemValidator validator,
-        GuiSettings.ArmoryGui gui
+        Supplier<ArmoryItemValidator> validator,
+        Supplier<GuiSettings.ArmoryGui> gui
     ) {
         this.armoryService = Objects.requireNonNull(armoryService, "armoryService");
         this.validator = Objects.requireNonNull(validator, "validator");
@@ -38,17 +39,18 @@ public final class ArmoryMenuListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         if (!player.getUniqueId().equals(holder.playerId())) return;
 
+        GuiSettings.ArmoryGui g = gui.get();
         int slot = event.getRawSlot();
         if (slot < 0 || slot >= GuiSettings.ArmoryGui.INVENTORY_SIZE) return;
 
-        if (slot == gui.closeSlot) {
+        if (slot == g.closeSlot) {
             player.closeInventory();
             return;
         }
 
         int setIndex = -1;
-        for (int i = 0; i < gui.setSlots.size(); i++) {
-            if (gui.setSlots.get(i) == slot) { setIndex = i; break; }
+        for (int i = 0; i < g.setSlots.size(); i++) {
+            if (g.setSlots.get(i) == slot) { setIndex = i; break; }
         }
         if (setIndex < 0) return;
 
@@ -70,12 +72,12 @@ public final class ArmoryMenuListener implements Listener {
             }
         }
 
-        ArmoryMenu.open(player, armoryService, gui);
+        ArmoryMenu.open(player, armoryService, g);
     }
 
     private void handleSave(Player player, int slotIndex) {
         ItemStack[] equipment = collectEquipment(player);
-        Optional<String> error = validator.validate(equipment);
+        Optional<String> error = validator.get().validate(equipment);
         if (error.isPresent()) {
             player.sendMessage("§cCannot save: " + error.get());
             return;
