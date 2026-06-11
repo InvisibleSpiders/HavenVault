@@ -2,10 +2,15 @@ package dev.invisiblespiders.havenvault.plugin.command;
 
 import dev.invisiblespiders.havenvault.api.model.Capacity;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupManager;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupSystemResult;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,17 +28,23 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     private final JavaPlugin plugin;
     private final BackupManager backupManager;
     private final HavenVaultStorageService storageService;
+    private final HavenVaultBankService bankService;
+    private final UpgradeRegistry upgradeRegistry;
     private final Function<String, Optional<UUID>> playerResolver;
 
     public VaultCommand(
         JavaPlugin plugin,
         BackupManager backupManager,
         HavenVaultStorageService storageService,
+        HavenVaultBankService bankService,
+        UpgradeRegistry upgradeRegistry,
         Function<String, Optional<UUID>> playerResolver
     ) {
         this.plugin = plugin;
         this.backupManager = backupManager;
         this.storageService = storageService;
+        this.bankService = bankService;
+        this.upgradeRegistry = upgradeRegistry;
         this.playerResolver = playerResolver;
     }
 
@@ -53,8 +64,9 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         }
         switch (args[1].toLowerCase()) {
             case "storage" -> handleAdminStorage(sender, args);
+            case "bank"    -> handleAdminBank(sender, args);
             case "backup"  -> handleAdminBackup(sender, args);
-            default        -> sender.sendMessage("Usage: /vault admin <storage|backup> ...");
+            default        -> sender.sendMessage("Usage: /vault admin <storage|bank|backup> ...");
         }
         return true;
     }
@@ -183,6 +195,80 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleAdminBank(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("havenvault.admin.bank")) {
+            sender.sendMessage("You do not have permission to administer the bank.");
+            return;
+        }
+        if (args.length < 3) {
+            sender.sendMessage("Usage: /vault admin bank <cap|upgrade> ...");
+            return;
+        }
+        switch (args[2].toLowerCase()) {
+            case "cap"     -> handleAdminBankCap(sender, args);
+            case "upgrade" -> handleAdminBankUpgrade(sender, args);
+            default        -> sender.sendMessage("Usage: /vault admin bank <cap|upgrade> ...");
+        }
+    }
+
+    private void handleAdminBankCap(CommandSender sender, String[] args) {
+        if (args.length < 6 || !args[3].equalsIgnoreCase("set")) {
+            sender.sendMessage("Usage: /vault admin bank cap set <player> <amount>");
+            return;
+        }
+        String playerName = args[4];
+        BigDecimal cap;
+        try {
+            cap = new BigDecimal(args[5]);
+        } catch (NumberFormatException e) {
+            sender.sendMessage("Amount must be a valid number.");
+            return;
+        }
+        if (cap.compareTo(BigDecimal.ZERO) < 0) {
+            sender.sendMessage("Cap must be non-negative.");
+            return;
+        }
+        Optional<UUID> playerId = playerResolver.apply(playerName);
+        if (playerId.isEmpty()) {
+            sender.sendMessage("Player not found: " + playerName);
+            return;
+        }
+        VaultResult<?> result = bankService.setBalanceCap(playerId.get(), cap);
+        if (result.succeeded()) {
+            sender.sendMessage("Set " + playerName + " bank cap to " + cap.toPlainString() + ".");
+        } else {
+            sender.sendMessage("Failed: " + failureText(result));
+        }
+    }
+
+    private void handleAdminBankUpgrade(CommandSender sender, String[] args) {
+        if (args.length < 5) {
+            sender.sendMessage("Usage: /vault admin bank upgrade <player> <upgrade-id>");
+            return;
+        }
+        String playerName = args[3];
+        String upgradeId = args[4];
+        UpgradeDefinition def = upgradeRegistry.find(upgradeId);
+        if (def == null) {
+            sender.sendMessage("Unknown upgrade: " + upgradeId);
+            return;
+        }
+        Optional<UUID> playerId = playerResolver.apply(playerName);
+        if (playerId.isEmpty()) {
+            sender.sendMessage("Player not found: " + playerName);
+            return;
+        }
+        for (UpgradeEffect effect : def.effects()) {
+            effect.apply(playerId.get(), bankService, storageService);
+        }
+        VaultResult<?> record = bankService.recordUpgrade(playerId.get(), upgradeId);
+        if (record.succeeded()) {
+            sender.sendMessage("Granted upgrade " + upgradeId + " to " + playerName + ".");
+        } else {
+            sender.sendMessage("Failed to record upgrade: " + failureText(record));
+        }
+    }
+
     private void handleAdminBackup(CommandSender sender, String[] args) {
         if (args.length < 3) {
             sender.sendMessage("Usage: /vault admin backup <create|list>");
@@ -251,16 +337,36 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1) return filterPrefix(List.of("admin"), args[0]);
         if (!args[0].equalsIgnoreCase("admin")) return List.of();
-        if (args.length == 2) return filterPrefix(List.of("storage", "backup"), args[1]);
+        if (args.length == 2) return filterPrefix(List.of("storage", "bank", "backup"), args[1]);
         return switch (args[1].toLowerCase()) {
             case "backup"  -> completeBackup(args);
             case "storage" -> completeStorage(sender, args);
+            case "bank"    -> completeBank(sender, args);
             default        -> List.of();
         };
     }
 
     private List<String> completeBackup(String[] args) {
         if (args.length == 3) return filterPrefix(List.of("create", "list"), args[2]);
+        return List.of();
+    }
+
+    private List<String> completeBank(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("havenvault.admin.bank")) return List.of();
+        if (args.length == 3) return filterPrefix(List.of("cap", "upgrade"), args[2]);
+        if (args.length == 4) {
+            return switch (args[2].toLowerCase()) {
+                case "cap" -> filterPrefix(List.of("set"), args[3]);
+                case "upgrade" -> onlinePlayerNames(args[3]);
+                default -> List.of();
+            };
+        }
+        if (args.length == 5 && args[2].equalsIgnoreCase("upgrade")) {
+            return upgradeRegistry.all().stream()
+                .map(UpgradeDefinition::id)
+                .filter(id -> id.startsWith(args[4].toLowerCase()))
+                .toList();
+        }
         return List.of();
     }
 
