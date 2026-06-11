@@ -18,9 +18,11 @@ import org.bukkit.inventory.ItemStack;
 public final class StorageMenuListener implements Listener {
 
     private final HavenVaultStorageService storageService;
+    private final GuiSettings.StorageGui gui;
 
-    public StorageMenuListener(HavenVaultStorageService storageService) {
+    public StorageMenuListener(HavenVaultStorageService storageService, GuiSettings.StorageGui gui) {
         this.storageService = storageService;
+        this.gui = gui;
     }
 
     @EventHandler
@@ -56,7 +58,7 @@ public final class StorageMenuListener implements Listener {
         StorageMenuHolder menuHolder,
         int slot
     ) {
-        if (slot < 0 || slot >= StorageMenu.SLOTS_PER_PAGE) {
+        if (slot < 0 || slot >= GuiSettings.StorageGui.SLOTS_PER_PAGE) {
             handleNavClick(player, menuHolder, slot);
             return;
         }
@@ -68,7 +70,7 @@ public final class StorageMenuListener implements Listener {
 
         List<StorageSlotView> slots = storageService.slots(player.getUniqueId());
         int page = menuHolder.page();
-        int slotIndex = page * StorageMenu.SLOTS_PER_PAGE + slot;
+        int slotIndex = page * GuiSettings.StorageGui.SLOTS_PER_PAGE + slot;
         if (slotIndex >= slots.size()) return;
 
         StorageSlotView slotView = slots.get(slotIndex);
@@ -86,7 +88,7 @@ public final class StorageMenuListener implements Listener {
         VaultResult<ItemStack> result = storageService.withdraw(player.getUniqueId(), slotIndex, actualWithdraw);
         if (result.succeeded()) {
             result.value().ifPresent(item -> player.getInventory().addItem(item));
-            refreshMenu(player, menuHolder, storageService);
+            refreshMenu(player, menuHolder);
         } else {
             player.sendMessage("Withdraw failed: " + result.message());
         }
@@ -124,7 +126,7 @@ public final class StorageMenuListener implements Listener {
                 ItemStack inInventory = item.clone();
                 inInventory.setAmount((int) Math.min(deposited, inInventory.getAmount()));
                 player.getInventory().removeItem(inInventory);
-                refreshMenu(player, menuHolder, storageService);
+                refreshMenu(player, menuHolder);
             }
         } else {
             player.sendMessage("Deposit failed: " + result.message());
@@ -132,16 +134,15 @@ public final class StorageMenuListener implements Listener {
     }
 
     private void handleNavClick(Player player, StorageMenuHolder menuHolder, int slot) {
-        if (slot == StorageMenu.NAV_PREV_SLOT) {
-            StorageMenu.open(player, storageService, menuHolder.page() - 1);
-        } else if (slot == StorageMenu.NAV_NEXT_SLOT) {
-            StorageMenu.open(player, storageService, menuHolder.page() + 1);
+        if (slot == gui.navPrevSlot) {
+            StorageMenu.open(player, storageService, menuHolder.page() - 1, gui);
+        } else if (slot == gui.navNextSlot) {
+            StorageMenu.open(player, storageService, menuHolder.page() + 1, gui);
         }
     }
 
-
-    private static void refreshMenu(Player player, StorageMenuHolder menuHolder, HavenVaultStorageService service) {
-        StorageMenu.open(player, service, menuHolder.page());
+    private void refreshMenu(Player player, StorageMenuHolder menuHolder) {
+        StorageMenu.open(player, storageService, menuHolder.page(), gui);
     }
 
     private static int countFreeInventorySpace(Player player, int requestedAmount) {

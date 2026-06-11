@@ -19,10 +19,16 @@ public final class ArmoryMenuListener implements Listener {
 
     private final HavenVaultArmoryService armoryService;
     private final ArmoryItemValidator validator;
+    private final GuiSettings.ArmoryGui gui;
 
-    public ArmoryMenuListener(HavenVaultArmoryService armoryService, ArmoryItemValidator validator) {
+    public ArmoryMenuListener(
+        HavenVaultArmoryService armoryService,
+        ArmoryItemValidator validator,
+        GuiSettings.ArmoryGui gui
+    ) {
         this.armoryService = Objects.requireNonNull(armoryService, "armoryService");
         this.validator = Objects.requireNonNull(validator, "validator");
+        this.gui = Objects.requireNonNull(gui, "gui");
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -33,16 +39,16 @@ public final class ArmoryMenuListener implements Listener {
         if (!player.getUniqueId().equals(holder.playerId())) return;
 
         int slot = event.getRawSlot();
-        if (slot < 0 || slot >= ArmoryMenu.INVENTORY_SIZE) return;
+        if (slot < 0 || slot >= GuiSettings.ArmoryGui.INVENTORY_SIZE) return;
 
-        if (slot == ArmoryMenu.CLOSE_SLOT) {
+        if (slot == gui.closeSlot) {
             player.closeInventory();
             return;
         }
 
         int setIndex = -1;
-        for (int i = 0; i < ArmoryMenu.SET_SLOTS.length; i++) {
-            if (ArmoryMenu.SET_SLOTS[i] == slot) { setIndex = i; break; }
+        for (int i = 0; i < gui.setSlots.size(); i++) {
+            if (gui.setSlots.get(i) == slot) { setIndex = i; break; }
         }
         if (setIndex < 0) return;
 
@@ -64,7 +70,7 @@ public final class ArmoryMenuListener implements Listener {
             }
         }
 
-        ArmoryMenu.open(player, armoryService);
+        ArmoryMenu.open(player, armoryService, gui);
     }
 
     private void handleSave(Player player, int slotIndex) {
