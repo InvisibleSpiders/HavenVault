@@ -7,9 +7,9 @@ authors:
 depend:
   - HavenCore
 commands:
-  vault:
-    description: Opens the primary HavenVault command surface.
-    usage: /vault
+  hvault:
+    description: Opens the HavenVault navigation menu.
+    usage: /hvault
     aliases:
       - havenvault
     permission: havenvault.use

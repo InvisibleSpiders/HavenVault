@@ -75,7 +75,14 @@ public final class StorageMenuListener implements Listener {
         if (slotIndex >= slots.size()) return;
 
         StorageSlotView slotView = slots.get(slotIndex);
-        if (slotView.itemFingerprint().isEmpty() || slotView.quantity() == 0) return;
+        if (slotView.itemFingerprint().isEmpty() || slotView.quantity() == 0) {
+            // Deposit cursor item onto empty slot
+            ItemStack cursor = player.getItemOnCursor();
+            if (cursor != null && !cursor.getType().isAir()) {
+                tryCursorDeposit(player, menuHolder, slotIndex, cursor);
+            }
+            return;
+        }
 
         int maxStack = 64;
         long toWithdraw = Math.min(maxStack, slotView.quantity());
@@ -124,6 +131,26 @@ public final class StorageMenuListener implements Listener {
             }
         }
         player.sendMessage("§eNo available storage slots.");
+    }
+
+    private void tryCursorDeposit(Player player, StorageMenuHolder menuHolder, int slotIndex, ItemStack cursor) {
+        VaultResult<Long> result = storageService.deposit(player.getUniqueId(), slotIndex, cursor);
+        if (result.succeeded()) {
+            long deposited = result.value().orElse(0L);
+            if (deposited > 0) {
+                int remaining = cursor.getAmount() - (int) Math.min(deposited, cursor.getAmount());
+                if (remaining <= 0) {
+                    player.setItemOnCursor(null);
+                } else {
+                    ItemStack updated = cursor.clone();
+                    updated.setAmount(remaining);
+                    player.setItemOnCursor(updated);
+                }
+                refreshMenu(player, menuHolder);
+            }
+        } else {
+            player.sendMessage("Deposit failed: " + result.message());
+        }
     }
 
     private void tryDeposit(Player player, StorageMenuHolder menuHolder, int slotIndex, ItemStack item) {

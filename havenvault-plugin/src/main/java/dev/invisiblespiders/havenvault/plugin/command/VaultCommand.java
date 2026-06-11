@@ -10,6 +10,7 @@ import dev.invisiblespiders.havenvault.plugin.backup.BackupSystemResult;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.dialog.VaultNavDialog;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
@@ -55,16 +56,20 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length >= 2 && args[0].equalsIgnoreCase("admin")) {
+        if (args.length >= 1 && args[0].equalsIgnoreCase("admin")) {
             return handleAdmin(sender, args);
         }
-        sender.sendMessage("Usage: /vault admin <storage|backup> ...");
+        if (sender instanceof org.bukkit.entity.Player player) {
+            VaultNavDialog.show(player);
+            return true;
+        }
+        sender.sendMessage("Usage: /hvault admin <storage|bank|armory|backup> ...");
         return true;
     }
 
     private boolean handleAdmin(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sender.sendMessage("Usage: /vault admin <storage|backup> ...");
+            sender.sendMessage("Usage: /hvault admin <storage|bank|armory|backup> ...");
             return true;
         }
         switch (args[1].toLowerCase()) {
@@ -72,7 +77,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             case "bank"    -> handleAdminBank(sender, args);
             case "armory"  -> handleAdminArmory(sender, args);
             case "backup"  -> handleAdminBackup(sender, args);
-            default        -> sender.sendMessage("Usage: /vault admin <storage|bank|armory|backup> ...");
+            default        -> sender.sendMessage("Usage: /hvault admin <storage|bank|armory|backup> ...");
         }
         return true;
     }

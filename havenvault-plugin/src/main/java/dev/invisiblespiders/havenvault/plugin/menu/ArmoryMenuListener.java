@@ -5,9 +5,13 @@ import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -18,9 +22,12 @@ import org.bukkit.inventory.PlayerInventory;
 
 public final class ArmoryMenuListener implements Listener {
 
+    private record PendingOverwrite(int slotIndex, long expiresAt) {}
+
     private final HavenVaultArmoryService armoryService;
     private final Supplier<ArmoryItemValidator> validator;
     private final Supplier<GuiSettings.ArmoryGui> gui;
+    private final Map<UUID, PendingOverwrite> pendingOverwrites = new ConcurrentHashMap<>();
 
     public ArmoryMenuListener(
         HavenVaultArmoryService armoryService,
@@ -62,18 +69,23 @@ public final class ArmoryMenuListener implements Listener {
 
         if (set.occupied()) {
             if (shift) {
-                handleClear(player, set.slotIndex());
+                // SHIFT+click occupied = equip-swap (move stored to player, current to inventory, clear slot)
+                handleEquipSwap(player, set.slotIndex());
             } else {
-                handleEquip(player, set.slotIndex());
+                // LEFT+click occupied = save-over with confirm
+                handleOverwriteConfirm(player, set);
             }
         } else {
             if (!shift) {
+                // LEFT+click empty = save (move from player to slot)
                 handleSave(player, set.slotIndex());
             }
         }
 
         ArmoryMenu.open(player, armoryService, g);
     }
+
+    // ── Save to empty slot — removes equipment from player ───────────────────
 
     private void handleSave(Player player, int slotIndex) {
         ItemStack[] equipment = collectEquipment(player);
@@ -85,30 +97,73 @@ public final class ArmoryMenuListener implements Listener {
         VaultResult<ArmorySetView> result = armoryService.saveSet(
             player.getUniqueId(), slotIndex, "", equipment);
         if (result.succeeded()) {
+            removeEquipment(player);
             player.sendMessage("§aArmory set saved.");
         } else {
             player.sendMessage("§cFailed to save: " + result.message());
         }
     }
 
-    private void handleEquip(Player player, int slotIndex) {
+    // ── Save-over occupied slot with pending confirm ──────────────────────────
+
+    private void handleOverwriteConfirm(Player player, ArmorySetView set) {
+        UUID id = player.getUniqueId();
+        PendingOverwrite pending = pendingOverwrites.get(id);
+        if (pending != null
+                && pending.slotIndex() == set.slotIndex()
+                && System.currentTimeMillis() < pending.expiresAt()) {
+            pendingOverwrites.remove(id);
+            handleSaveOver(player, set.slotIndex());
+        } else {
+            pendingOverwrites.put(id, new PendingOverwrite(
+                set.slotIndex(), System.currentTimeMillis() + 30_000));
+            player.sendMessage("§eSlot is occupied. §fLeft-click again within 30s to overwrite "
+                + "and return the stored set to your inventory.");
+        }
+    }
+
+    private void handleSaveOver(Player player, int slotIndex) {
+        // Return existing stored set to player inventory
+        VaultResult<ItemStack[]> existing = armoryService.loadEquipment(player.getUniqueId(), slotIndex);
+        if (existing.succeeded()) {
+            for (ItemStack item : existing.value().orElse(new ItemStack[0])) {
+                returnItemToPlayer(player, item);
+            }
+        }
+        // Now save current equipment over the slot
+        ItemStack[] equipment = collectEquipment(player);
+        Optional<String> error = validator.get().validate(equipment);
+        if (error.isPresent()) {
+            player.sendMessage("§cCannot save: " + error.get());
+            return;
+        }
+        VaultResult<ArmorySetView> result = armoryService.saveSet(
+            player.getUniqueId(), slotIndex, "", equipment);
+        if (result.succeeded()) {
+            removeEquipment(player);
+            player.sendMessage("§aSlot overwritten. Previous set returned to your inventory.");
+        } else {
+            player.sendMessage("§cFailed to save: " + result.message());
+        }
+    }
+
+    // ── Equip-swap: stored → player, current → inventory, clear slot ─────────
+
+    private void handleEquipSwap(Player player, int slotIndex) {
         VaultResult<ItemStack[]> result = armoryService.loadEquipment(player.getUniqueId(), slotIndex);
         if (!result.succeeded()) {
             player.sendMessage("§cFailed to equip: " + result.message());
             return;
         }
-        applyEquipment(player, result.value().orElse(new ItemStack[0]));
+        ItemStack[] stored = result.value().orElse(new ItemStack[0]);
+        // Return currently worn items to inventory before equipping
+        returnEquipmentToInventory(player);
+        applyEquipment(player, stored);
+        armoryService.clearSet(player.getUniqueId(), slotIndex);
         player.sendMessage("§aArmory set equipped.");
     }
 
-    private void handleClear(Player player, int slotIndex) {
-        VaultResult<ArmorySetView> result = armoryService.clearSet(player.getUniqueId(), slotIndex);
-        if (result.succeeded()) {
-            player.sendMessage("§aArmory set cleared.");
-        } else {
-            player.sendMessage("§cFailed to clear: " + result.message());
-        }
-    }
+    // ── Helpers ───────────────────────────────────────────────────────────────
 
     public static ItemStack[] collectEquipment(Player player) {
         PlayerInventory inv = player.getInventory();
@@ -122,6 +177,33 @@ public final class ArmoryMenuListener implements Listener {
         equipment[4] = inv.getItemInMainHand();
         equipment[5] = inv.getItemInOffHand();
         return equipment;
+    }
+
+    private static void removeEquipment(Player player) {
+        PlayerInventory inv = player.getInventory();
+        inv.setArmorContents(new ItemStack[4]);
+        inv.setItemInMainHand(new ItemStack(Material.AIR));
+        inv.setItemInOffHand(new ItemStack(Material.AIR));
+    }
+
+    private static void returnEquipmentToInventory(Player player) {
+        PlayerInventory inv = player.getInventory();
+        ItemStack[] armor = inv.getArmorContents().clone();
+        ItemStack main = inv.getItemInMainHand().clone();
+        ItemStack off = inv.getItemInOffHand().clone();
+        inv.setArmorContents(new ItemStack[4]);
+        inv.setItemInMainHand(new ItemStack(Material.AIR));
+        inv.setItemInOffHand(new ItemStack(Material.AIR));
+        for (ItemStack item : armor) returnItemToPlayer(player, item);
+        returnItemToPlayer(player, main);
+        returnItemToPlayer(player, off);
+    }
+
+    private static void returnItemToPlayer(Player player, ItemStack item) {
+        if (item == null || item.getType().isAir()) return;
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(item);
+        overflow.values().forEach(drop ->
+            player.getWorld().dropItemNaturally(player.getLocation(), drop));
     }
 
     private static void applyEquipment(Player player, ItemStack[] equipment) {

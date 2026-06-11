@@ -143,9 +143,9 @@ public final class HavenVaultPlugin extends JavaPlugin {
         VaultCommand vaultCommand = new VaultCommand(
             this, backupManager, storageService, bankService, armoryService, upgradeRegistryRef::get, this::resolvePlayer);
 
-        Objects.requireNonNull(getCommand("vault"), "vault command not in plugin.yml")
+        Objects.requireNonNull(getCommand("hvault"), "hvault command not in plugin.yml")
             .setExecutor(vaultCommand);
-        Objects.requireNonNull(getCommand("vault")).setTabCompleter(vaultCommand);
+        Objects.requireNonNull(getCommand("hvault")).setTabCompleter(vaultCommand);
         Objects.requireNonNull(getCommand("storage"), "storage command not in plugin.yml")
             .setExecutor(new StorageCommand(storageService, () -> guiRef.get().storage));
         Objects.requireNonNull(getCommand("deposit"), "deposit command not in plugin.yml")
