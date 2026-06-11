@@ -53,7 +53,7 @@ public final class ArmoryServiceImpl implements HavenVaultArmoryService {
         if (repository == null) return persistenceFailure();
         try {
             repository.setSlotCount(playerId, slots);
-            return VaultResult.success(null);
+            return VaultResult.success();
         } catch (OccupiedArmorySlotException e) {
             return VaultResult.failure(VaultFailure.SLOT_OCCUPIED, e.getMessage());
         } catch (SQLException | RuntimeException e) {
@@ -67,7 +67,7 @@ public final class ArmoryServiceImpl implements HavenVaultArmoryService {
         if (repository == null) return persistenceFailure();
         try {
             repository.addSlots(playerId, amount);
-            return VaultResult.success(null);
+            return VaultResult.success();
         } catch (SQLException | RuntimeException e) {
             return armoryError(e);
         }
@@ -79,7 +79,7 @@ public final class ArmoryServiceImpl implements HavenVaultArmoryService {
         if (repository == null) return persistenceFailure();
         try {
             repository.removeSlots(playerId, amount, force);
-            return VaultResult.success(null);
+            return VaultResult.success();
         } catch (OccupiedArmorySlotException e) {
             return VaultResult.failure(VaultFailure.SLOT_OCCUPIED, e.getMessage());
         } catch (SQLException | RuntimeException e) {
