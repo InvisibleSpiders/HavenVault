@@ -25,6 +25,10 @@ storage:
 bank:
   enabled: true
   timezone: system
+  economy:
+    # Currency ID used for bank deposit/withdraw with ExcellentEconomy.
+    # Has no effect when using VaultUnlocked (single-currency).
+    currency-id: vault
   missed-day-penalty-multiplier: 2
   max-offline-accrual-days: 7
   rates:
