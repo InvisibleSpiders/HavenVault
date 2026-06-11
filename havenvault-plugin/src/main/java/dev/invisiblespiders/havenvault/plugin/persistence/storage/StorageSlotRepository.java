@@ -54,6 +54,35 @@ public final class StorageSlotRepository {
         WHERE player_id = ?
           AND slot_index = ?
         """;
+    private static final String FIND_SLOT_SQL = """
+        SELECT player_id, slot_index, item_fingerprint, quantity,
+               capacity_limit, unlimited_capacity
+        FROM havenvault_storage_slots
+        WHERE player_id = ?
+          AND slot_index = ?
+        """;
+    private static final String FIND_SLOT_BLOB_SQL = """
+        SELECT item_blob
+        FROM havenvault_storage_slots
+        WHERE player_id = ?
+          AND slot_index = ?
+        """;
+    private static final String DEPOSIT_SLOT_SQL = """
+        UPDATE havenvault_storage_slots
+        SET item_fingerprint = CASE WHEN item_fingerprint IS NULL THEN ? ELSE item_fingerprint END,
+            item_blob = CASE WHEN item_blob IS NULL THEN ? ELSE item_blob END,
+            quantity = quantity + ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE player_id = ? AND slot_index = ?
+        """;
+    private static final String WITHDRAW_SLOT_SQL = """
+        UPDATE havenvault_storage_slots
+        SET item_fingerprint = CASE WHEN quantity - ? <= 0 THEN NULL ELSE item_fingerprint END,
+            item_blob = CASE WHEN quantity - ? <= 0 THEN NULL ELSE item_blob END,
+            quantity = CASE WHEN quantity - ? <= 0 THEN 0 ELSE quantity - ? END,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE player_id = ? AND slot_index = ?
+        """;
     private final DataSource dataSource;
     private final ConcurrentHashMap<UUID, PlayerMutationLock> mutationLocks = new ConcurrentHashMap<>();
 
@@ -160,6 +189,102 @@ public final class StorageSlotRepository {
                 throw new StorageSlotNotFoundException(slotIndex);
             }
         }));
+    }
+
+    public Optional<StorageSlotRecord> findSlot(UUID playerId, int slotIndex) throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        requireNonNegative(slotIndex, "slotIndex");
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(FIND_SLOT_SQL)) {
+            statement.setString(1, playerId.toString());
+            statement.setInt(2, slotIndex);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? Optional.of(mapSlot(resultSet)) : Optional.empty();
+            }
+        }
+    }
+
+    public long depositToSlot(UUID playerId, int slotIndex, String fingerprint, byte[] blob, long amount)
+        throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(fingerprint, "fingerprint");
+        Objects.requireNonNull(blob, "blob");
+        requireNonNegative(slotIndex, "slotIndex");
+        if (amount <= 0) throw new IllegalArgumentException("amount must be positive");
+        long[] deposited = {0};
+        withPlayerMutationLock(playerId, () -> inTransaction(connection -> {
+            Optional<StorageSlotRecord> slot = findSlotInConnection(connection, playerId, slotIndex);
+            if (slot.isEmpty()) throw new StorageSlotNotFoundException(slotIndex);
+            StorageSlotRecord record = slot.get();
+            if (record.itemFingerprint().isPresent()
+                    && !record.itemFingerprint().get().equals(fingerprint)) {
+                throw new FingerprintMismatchException(slotIndex);
+            }
+            long capacity = record.capacity().isUnlimited() ? Long.MAX_VALUE
+                : record.capacity().limit().getAsLong();
+            long available = capacity - record.quantity();
+            long actual = Math.min(amount, available);
+            if (actual <= 0) { deposited[0] = 0; return; }
+            try (PreparedStatement statement = connection.prepareStatement(DEPOSIT_SLOT_SQL)) {
+                statement.setString(1, fingerprint);
+                statement.setBytes(2, blob);
+                statement.setLong(3, actual);
+                statement.setString(4, playerId.toString());
+                statement.setInt(5, slotIndex);
+                statement.executeUpdate();
+            }
+            deposited[0] = actual;
+        }));
+        return deposited[0];
+    }
+
+    public StorageWithdrawalResult withdrawFromSlot(UUID playerId, int slotIndex, long requestedAmount)
+        throws SQLException {
+        Objects.requireNonNull(playerId, "playerId");
+        requireNonNegative(slotIndex, "slotIndex");
+        if (requestedAmount <= 0) throw new IllegalArgumentException("requestedAmount must be positive");
+        StorageWithdrawalResult[] result = {null};
+        withPlayerMutationLock(playerId, () -> inTransaction(connection -> {
+            Optional<StorageSlotRecord> slot = findSlotInConnection(connection, playerId, slotIndex);
+            if (slot.isEmpty()) throw new StorageSlotNotFoundException(slotIndex);
+            StorageSlotRecord record = slot.get();
+            long actual = Math.min(requestedAmount, record.quantity());
+            if (actual <= 0) { result[0] = new StorageWithdrawalResult(null, 0); return; }
+            byte[] blob = findSlotBlobInConnection(connection, playerId, slotIndex);
+            try (PreparedStatement statement = connection.prepareStatement(WITHDRAW_SLOT_SQL)) {
+                statement.setLong(1, actual);
+                statement.setLong(2, actual);
+                statement.setLong(3, actual);
+                statement.setLong(4, actual);
+                statement.setString(5, playerId.toString());
+                statement.setInt(6, slotIndex);
+                statement.executeUpdate();
+            }
+            result[0] = new StorageWithdrawalResult(blob, actual);
+        }));
+        return result[0];
+    }
+
+    private Optional<StorageSlotRecord> findSlotInConnection(Connection connection, UUID playerId, int slotIndex)
+        throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(FIND_SLOT_SQL)) {
+            statement.setString(1, playerId.toString());
+            statement.setInt(2, slotIndex);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? Optional.of(mapSlot(resultSet)) : Optional.empty();
+            }
+        }
+    }
+
+    private byte[] findSlotBlobInConnection(Connection connection, UUID playerId, int slotIndex)
+        throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(FIND_SLOT_BLOB_SQL)) {
+            statement.setString(1, playerId.toString());
+            statement.setInt(2, slotIndex);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? resultSet.getBytes("item_blob") : null;
+            }
+        }
     }
 
     private static void requireNonNegative(int value, String name) {

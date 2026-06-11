@@ -11,7 +11,10 @@ import dev.invisiblespiders.havenvault.plugin.backup.BackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.BankBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.StorageBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.UpgradesBackupSystem;
+import dev.invisiblespiders.havenvault.plugin.command.DepositCommand;
+import dev.invisiblespiders.havenvault.plugin.command.StorageCommand;
 import dev.invisiblespiders.havenvault.plugin.command.VaultCommand;
+import dev.invisiblespiders.havenvault.plugin.menu.StorageMenuListener;
 import dev.invisiblespiders.havenvault.plugin.persistence.HavenVaultMigrations;
 import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotRepository;
 import dev.invisiblespiders.havenvault.plugin.service.ArmoryServiceImpl;
@@ -58,7 +61,10 @@ public final class HavenVaultPlugin extends JavaPlugin {
         getServer().getServicesManager().register(
             HavenVaultArmoryService.class, new ArmoryServiceImpl(), this, ServicePriority.Normal);
 
-        new ItemBlacklist(getConfig(), getLogger());
+        ItemBlacklist itemBlacklist = new ItemBlacklist(getConfig(), getLogger());
+
+        getServer().getPluginManager().registerEvents(
+            new StorageMenuListener(storageService), this);
 
         BackupManager backupManager = createBackupManager(storageRepository);
         VaultCommand vaultCommand = new VaultCommand(
@@ -67,6 +73,10 @@ public final class HavenVaultPlugin extends JavaPlugin {
         Objects.requireNonNull(getCommand("vault"), "vault command not in plugin.yml")
             .setExecutor(vaultCommand);
         Objects.requireNonNull(getCommand("vault")).setTabCompleter(vaultCommand);
+        Objects.requireNonNull(getCommand("storage"), "storage command not in plugin.yml")
+            .setExecutor(new StorageCommand(storageService));
+        Objects.requireNonNull(getCommand("deposit"), "deposit command not in plugin.yml")
+            .setExecutor(new DepositCommand(storageService, itemBlacklist));
 
         getServer().getScheduler().runTaskTimerAsynchronously(this, () ->
             backupManager.runScheduledBackup().stream()
