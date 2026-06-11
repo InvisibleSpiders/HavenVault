@@ -6,6 +6,7 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
 import java.util.List;
+import java.util.function.Supplier;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -15,9 +16,9 @@ import org.bukkit.inventory.ItemStack;
 public final class DepositCommand implements CommandExecutor {
 
     private final HavenVaultStorageService storageService;
-    private final ItemBlacklist blacklist;
+    private final Supplier<ItemBlacklist> blacklist;
 
-    public DepositCommand(HavenVaultStorageService storageService, ItemBlacklist blacklist) {
+    public DepositCommand(HavenVaultStorageService storageService, Supplier<ItemBlacklist> blacklist) {
         this.storageService = storageService;
         this.blacklist = blacklist;
     }
@@ -43,7 +44,7 @@ public final class DepositCommand implements CommandExecutor {
 
         for (ItemStack item : player.getInventory().getStorageContents()) {
             if (item == null || item.getType().isAir()) continue;
-            if (blacklist.isBlacklisted(item.getType())) continue;
+            if (blacklist.get().isBlacklisted(item.getType())) continue;
 
             String fingerprint = ItemIdentity.fingerprint(item);
 

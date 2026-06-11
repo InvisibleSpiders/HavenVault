@@ -10,6 +10,7 @@ import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -20,13 +21,13 @@ import org.bukkit.inventory.ItemStack;
 public final class ArmoryCommand implements CommandExecutor, TabCompleter {
 
     private final HavenVaultArmoryService armoryService;
-    private final ArmoryItemValidator validator;
-    private final GuiSettings.ArmoryGui gui;
+    private final Supplier<ArmoryItemValidator> validator;
+    private final Supplier<GuiSettings.ArmoryGui> gui;
 
     public ArmoryCommand(
         HavenVaultArmoryService armoryService,
-        ArmoryItemValidator validator,
-        GuiSettings.ArmoryGui gui
+        Supplier<ArmoryItemValidator> validator,
+        Supplier<GuiSettings.ArmoryGui> gui
     ) {
         this.armoryService = Objects.requireNonNull(armoryService, "armoryService");
         this.validator = Objects.requireNonNull(validator, "validator");
@@ -40,7 +41,7 @@ public final class ArmoryCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length == 0) {
-            ArmoryMenu.open(player, armoryService, gui);
+            ArmoryMenu.open(player, armoryService, gui.get());
             return true;
         }
         switch (args[0].toLowerCase()) {
@@ -62,7 +63,7 @@ public final class ArmoryCommand implements CommandExecutor, TabCompleter {
             return;
         }
         ItemStack[] equipment = ArmoryMenuListener.collectEquipment(player);
-        Optional<String> error = validator.validate(equipment);
+        Optional<String> error = validator.get().validate(equipment);
         if (error.isPresent()) {
             player.sendMessage("§cCannot save: " + error.get());
             return;
