@@ -17,10 +17,13 @@ import dev.invisiblespiders.havenvault.plugin.bank.BankInterestConfig;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestEngine;
 import dev.invisiblespiders.havenvault.plugin.bank.BankLoginListener;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
+import dev.invisiblespiders.havenvault.plugin.command.ArmoryCommand;
 import dev.invisiblespiders.havenvault.plugin.command.BankCommand;
 import dev.invisiblespiders.havenvault.plugin.command.DepositCommand;
 import dev.invisiblespiders.havenvault.plugin.command.StorageCommand;
 import dev.invisiblespiders.havenvault.plugin.command.VaultCommand;
+import dev.invisiblespiders.havenvault.plugin.menu.ArmoryMenuListener;
 import dev.invisiblespiders.havenvault.plugin.menu.BankMenuListener;
 import dev.invisiblespiders.havenvault.plugin.menu.StorageMenuListener;
 import dev.invisiblespiders.havenvault.plugin.persistence.HavenVaultMigrations;
@@ -83,8 +86,11 @@ public final class HavenVaultPlugin extends JavaPlugin {
             HavenVaultStorageService.class, storageService, this, ServicePriority.Normal);
         getServer().getServicesManager().register(
             HavenVaultBankService.class, bankService, this, ServicePriority.Normal);
+        ArmoryServiceImpl armoryService = new ArmoryServiceImpl(armoryRepository);
         getServer().getServicesManager().register(
-            HavenVaultArmoryService.class, new ArmoryServiceImpl(armoryRepository), this, ServicePriority.Normal);
+            HavenVaultArmoryService.class, armoryService, this, ServicePriority.Normal);
+
+        ArmoryItemValidator armoryValidator = ArmoryItemValidator.from(getConfig());
 
         ItemBlacklist itemBlacklist = new ItemBlacklist(getConfig(), getLogger());
 
@@ -97,10 +103,12 @@ public final class HavenVaultPlugin extends JavaPlugin {
             new BankLoginListener(bankService, messages), this);
         getServer().getPluginManager().registerEvents(
             new BankMenuListener(bankService, storageService, economyService, upgradeRegistry), this);
+        getServer().getPluginManager().registerEvents(
+            new ArmoryMenuListener(armoryService, armoryValidator), this);
 
         BackupManager backupManager = createBackupManager(storageRepository, bankRepository, armoryRepository);
         VaultCommand vaultCommand = new VaultCommand(
-            this, backupManager, storageService, bankService, upgradeRegistry, this::resolvePlayer);
+            this, backupManager, storageService, bankService, armoryService, upgradeRegistry, this::resolvePlayer);
 
         Objects.requireNonNull(getCommand("vault"), "vault command not in plugin.yml")
             .setExecutor(vaultCommand);
@@ -114,6 +122,11 @@ public final class HavenVaultPlugin extends JavaPlugin {
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
+
+        ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, armoryValidator);
+        Objects.requireNonNull(getCommand("armory"), "armory command not in plugin.yml")
+            .setExecutor(armoryCommand);
+        Objects.requireNonNull(getCommand("armory")).setTabCompleter(armoryCommand);
 
         getServer().getScheduler().runTaskTimerAsynchronously(this, () ->
             backupManager.runScheduledBackup().stream()

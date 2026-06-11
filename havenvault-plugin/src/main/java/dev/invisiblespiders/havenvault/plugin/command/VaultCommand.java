@@ -2,6 +2,7 @@ package dev.invisiblespiders.havenvault.plugin.command;
 
 import dev.invisiblespiders.havenvault.api.model.Capacity;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupManager;
@@ -29,6 +30,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     private final BackupManager backupManager;
     private final HavenVaultStorageService storageService;
     private final HavenVaultBankService bankService;
+    private final HavenVaultArmoryService armoryService;
     private final UpgradeRegistry upgradeRegistry;
     private final Function<String, Optional<UUID>> playerResolver;
 
@@ -37,6 +39,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         BackupManager backupManager,
         HavenVaultStorageService storageService,
         HavenVaultBankService bankService,
+        HavenVaultArmoryService armoryService,
         UpgradeRegistry upgradeRegistry,
         Function<String, Optional<UUID>> playerResolver
     ) {
@@ -44,6 +47,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         this.backupManager = backupManager;
         this.storageService = storageService;
         this.bankService = bankService;
+        this.armoryService = armoryService;
         this.upgradeRegistry = upgradeRegistry;
         this.playerResolver = playerResolver;
     }
@@ -65,8 +69,9 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         switch (args[1].toLowerCase()) {
             case "storage" -> handleAdminStorage(sender, args);
             case "bank"    -> handleAdminBank(sender, args);
+            case "armory"  -> handleAdminArmory(sender, args);
             case "backup"  -> handleAdminBackup(sender, args);
-            default        -> sender.sendMessage("Usage: /vault admin <storage|bank|backup> ...");
+            default        -> sender.sendMessage("Usage: /vault admin <storage|bank|armory|backup> ...");
         }
         return true;
     }
@@ -269,6 +274,76 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleAdminArmory(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("havenvault.admin.armory")) {
+            sender.sendMessage("You do not have permission to administer the armory.");
+            return;
+        }
+        if (args.length < 3 || !args[2].equalsIgnoreCase("slots")) {
+            sender.sendMessage("Usage: /vault admin armory slots <set|add|remove> <player> <amount>");
+            return;
+        }
+        handleAdminArmorySlots(sender, args);
+    }
+
+    private void handleAdminArmorySlots(CommandSender sender, String[] args) {
+        if (args.length < 6) {
+            sender.sendMessage("Usage: /vault admin armory slots <set|add|remove> <player> <amount>");
+            return;
+        }
+        String subcommand = args[3].toLowerCase();
+        String playerName = args[4];
+        int amount;
+        try {
+            amount = Integer.parseInt(args[5]);
+        } catch (NumberFormatException e) {
+            sender.sendMessage("Amount must be a positive integer.");
+            return;
+        }
+        if (amount < 0) {
+            sender.sendMessage("Amount must be non-negative.");
+            return;
+        }
+        Optional<UUID> playerId = playerResolver.apply(playerName);
+        if (playerId.isEmpty()) {
+            sender.sendMessage("Player not found: " + playerName);
+            return;
+        }
+        switch (subcommand) {
+            case "set" -> {
+                VaultResult<Void> result = armoryService.setSlotCount(playerId.get(), amount);
+                if (result.succeeded()) {
+                    sender.sendMessage("Set " + playerName + " armory slots to " + amount + ".");
+                } else {
+                    sender.sendMessage("Failed: " + failureText(result));
+                }
+            }
+            case "add" -> {
+                if (amount == 0) { sender.sendMessage("Amount must be greater than 0."); return; }
+                VaultResult<Void> result = armoryService.addSlots(playerId.get(), amount);
+                if (result.succeeded()) {
+                    sender.sendMessage("Added " + amount + " armory slot(s) to " + playerName + ".");
+                } else {
+                    sender.sendMessage("Failed: " + failureText(result));
+                }
+            }
+            case "remove" -> {
+                if (amount == 0) { sender.sendMessage("Amount must be greater than 0."); return; }
+                boolean force = args.length > 6 && args[6].equalsIgnoreCase("--force");
+                VaultResult<Void> result = armoryService.removeSlots(playerId.get(), amount, force);
+                if (result.succeeded()) {
+                    sender.sendMessage("Removed " + amount + " armory slot(s) from " + playerName + ".");
+                } else if (result.failure().isPresent()
+                        && result.failure().get().name().equals("SLOT_OCCUPIED")) {
+                    sender.sendMessage(playerName + " has occupied slots in the range. Use --force to delete.");
+                } else {
+                    sender.sendMessage("Failed: " + failureText(result));
+                }
+            }
+            default -> sender.sendMessage("Usage: /vault admin armory slots <set|add|remove> <player> <amount>");
+        }
+    }
+
     private void handleAdminBackup(CommandSender sender, String[] args) {
         if (args.length < 3) {
             sender.sendMessage("Usage: /vault admin backup <create|list>");
@@ -337,11 +412,12 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1) return filterPrefix(List.of("admin"), args[0]);
         if (!args[0].equalsIgnoreCase("admin")) return List.of();
-        if (args.length == 2) return filterPrefix(List.of("storage", "bank", "backup"), args[1]);
+        if (args.length == 2) return filterPrefix(List.of("storage", "bank", "armory", "backup"), args[1]);
         return switch (args[1].toLowerCase()) {
             case "backup"  -> completeBackup(args);
             case "storage" -> completeStorage(sender, args);
             case "bank"    -> completeBank(sender, args);
+            case "armory"  -> completeArmory(sender, args);
             default        -> List.of();
         };
     }
@@ -393,6 +469,19 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         if (args.length == 4) return filterPrefix(List.of("set"), args[3]);
         if (args.length == 5) return onlinePlayerNames(args[4]);
         if (args.length == 7) return filterPrefix(List.of("unlimited"), args[6]);
+        return List.of();
+    }
+
+    private List<String> completeArmory(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("havenvault.admin.armory")) return List.of();
+        if (args.length == 3) return filterPrefix(List.of("slots"), args[2]);
+        if (args.length == 4 && args[2].equalsIgnoreCase("slots")) {
+            return filterPrefix(List.of("set", "add", "remove"), args[3]);
+        }
+        if (args.length == 5 && args[2].equalsIgnoreCase("slots")) return onlinePlayerNames(args[4]);
+        if (args.length == 7 && args[2].equalsIgnoreCase("slots") && args[3].equalsIgnoreCase("remove")) {
+            return filterPrefix(List.of("--force"), args[6]);
+        }
         return List.of();
     }
 

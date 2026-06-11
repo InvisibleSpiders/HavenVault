@@ -8,10 +8,14 @@ import dev.invisiblespiders.havenvault.plugin.persistence.armory.ArmorySlotNotFo
 import dev.invisiblespiders.havenvault.plugin.persistence.armory.ArmorySlotRecord;
 import dev.invisiblespiders.havenvault.plugin.persistence.armory.ArmorySlotRepository;
 import dev.invisiblespiders.havenvault.plugin.persistence.armory.OccupiedArmorySlotException;
+import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemSerializer;
+import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import org.bukkit.inventory.ItemStack;
 
 public final class ArmoryServiceImpl implements HavenVaultArmoryService {
 
@@ -90,6 +94,58 @@ public final class ArmoryServiceImpl implements HavenVaultArmoryService {
         if (repository == null) return persistenceFailureView();
         try {
             ArmorySlotRecord updated = repository.renameSlot(playerId, slotIndex, name);
+            return VaultResult.success(toView(updated));
+        } catch (ArmorySlotNotFoundException e) {
+            return VaultResult.failure(VaultFailure.NO_SLOT, e.getMessage());
+        } catch (SQLException | RuntimeException e) {
+            return armoryError(e);
+        }
+    }
+
+    @Override
+    public VaultResult<ArmorySetView> saveSet(UUID playerId, int slotIndex, String name, ItemStack[] equipment) {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(equipment, "equipment");
+        if (repository == null) return persistenceFailureView();
+        try {
+            byte[] blob = ArmoryItemSerializer.serialize(equipment);
+            ArmorySlotRecord updated = repository.saveItems(playerId, slotIndex, blob);
+            if (!name.isEmpty()) {
+                updated = repository.renameSlot(playerId, slotIndex, name);
+            }
+            return VaultResult.success(toView(updated));
+        } catch (ArmorySlotNotFoundException e) {
+            return VaultResult.failure(VaultFailure.NO_SLOT, e.getMessage());
+        } catch (IOException | SQLException | RuntimeException e) {
+            return armoryError(e);
+        }
+    }
+
+    @Override
+    public VaultResult<ItemStack[]> loadEquipment(UUID playerId, int slotIndex) {
+        Objects.requireNonNull(playerId, "playerId");
+        if (repository == null) return armoryError(new IllegalStateException(PERSISTENCE_NOT_INITIALIZED));
+        try {
+            Optional<ArmorySlotRecord> slot = repository.findSlot(playerId, slotIndex);
+            if (slot.isEmpty()) {
+                return VaultResult.failure(VaultFailure.NO_SLOT, "Armory slot not found: " + slotIndex);
+            }
+            if (!slot.get().occupied()) {
+                return VaultResult.failure(VaultFailure.NO_SLOT, "Armory slot " + slotIndex + " is empty.");
+            }
+            byte[] blob = slot.get().itemsBlob().orElseThrow();
+            return VaultResult.success(ArmoryItemSerializer.deserialize(blob));
+        } catch (IOException | SQLException | RuntimeException e) {
+            return armoryError(e);
+        }
+    }
+
+    @Override
+    public VaultResult<ArmorySetView> clearSet(UUID playerId, int slotIndex) {
+        Objects.requireNonNull(playerId, "playerId");
+        if (repository == null) return persistenceFailureView();
+        try {
+            ArmorySlotRecord updated = repository.clearItems(playerId, slotIndex);
             return VaultResult.success(toView(updated));
         } catch (ArmorySlotNotFoundException e) {
             return VaultResult.failure(VaultFailure.NO_SLOT, e.getMessage());
