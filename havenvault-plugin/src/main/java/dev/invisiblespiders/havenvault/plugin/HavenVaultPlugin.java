@@ -26,6 +26,7 @@ import dev.invisiblespiders.havenvault.plugin.menu.StorageMenuListener;
 import dev.invisiblespiders.havenvault.plugin.persistence.HavenVaultMigrations;
 import dev.invisiblespiders.havenvault.plugin.persistence.bank.BankAccountRepository;
 import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotRepository;
+import dev.invisiblespiders.havenvault.plugin.persistence.armory.ArmorySlotRepository;
 import dev.invisiblespiders.havenvault.plugin.service.ArmoryServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
@@ -54,11 +55,13 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         StorageSlotRepository storageRepository;
         BankAccountRepository bankRepository;
+        ArmorySlotRepository armoryRepository;
         try {
             HavenDataSource havenDataSource = HavenAPI.get(HavenDataSource.class);
             HavenVaultMigrations.register(havenDataSource, this);
             storageRepository = new StorageSlotRepository(havenDataSource.getDataSource());
             bankRepository = new BankAccountRepository(havenDataSource.getDataSource());
+            armoryRepository = new ArmorySlotRepository(havenDataSource.getDataSource());
         } catch (SQLException | RuntimeException exception) {
             handleMigrationFailure(exception);
             return;
@@ -81,7 +84,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         getServer().getServicesManager().register(
             HavenVaultBankService.class, bankService, this, ServicePriority.Normal);
         getServer().getServicesManager().register(
-            HavenVaultArmoryService.class, new ArmoryServiceImpl(), this, ServicePriority.Normal);
+            HavenVaultArmoryService.class, new ArmoryServiceImpl(armoryRepository), this, ServicePriority.Normal);
 
         ItemBlacklist itemBlacklist = new ItemBlacklist(getConfig(), getLogger());
 
@@ -95,7 +98,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(
             new BankMenuListener(bankService, storageService, economyService, upgradeRegistry), this);
 
-        BackupManager backupManager = createBackupManager(storageRepository, bankRepository);
+        BackupManager backupManager = createBackupManager(storageRepository, bankRepository, armoryRepository);
         VaultCommand vaultCommand = new VaultCommand(
             this, backupManager, storageService, bankService, upgradeRegistry, this::resolvePlayer);
 
@@ -142,14 +145,15 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
     private BackupManager createBackupManager(
         StorageSlotRepository storageRepository,
-        BankAccountRepository bankRepository
+        BankAccountRepository bankRepository,
+        ArmorySlotRepository armoryRepository
     ) {
         Path backupRoot = getDataFolder().toPath().resolve("backups");
         int retainDays = getConfig().getInt("backups.retain-days", 14);
         List<BackupSystem> systems = List.of(
             new StorageBackupSystem(storageRepository),
             new BankBackupSystem(bankRepository),
-            new ArmoryBackupSystem(),
+            new ArmoryBackupSystem(armoryRepository),
             new UpgradesBackupSystem()
         );
         return new BackupManager(systems, backupRoot, retainDays, Clock.systemDefaultZone());
