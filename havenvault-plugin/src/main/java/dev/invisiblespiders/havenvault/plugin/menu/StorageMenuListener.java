@@ -1,0 +1,156 @@
+package dev.invisiblespiders.havenvault.plugin.menu;
+
+import dev.invisiblespiders.havenvault.api.model.StorageSlotView;
+import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
+import java.util.List;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+
+public final class StorageMenuListener implements Listener {
+
+    private final HavenVaultStorageService storageService;
+
+    public StorageMenuListener(HavenVaultStorageService storageService) {
+        this.storageService = storageService;
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        Inventory topInventory = event.getView().getTopInventory();
+        InventoryHolder holder = topInventory.getHolder();
+        if (!(holder instanceof StorageMenuHolder menuHolder)) return;
+
+        event.setCancelled(true);
+
+        int rawSlot = event.getRawSlot();
+        boolean inTopInventory = rawSlot < topInventory.getSize();
+
+        if (inTopInventory) {
+            handleTopClick(event, player, menuHolder, rawSlot);
+        } else {
+            handleBottomShiftClick(event, player, menuHolder, topInventory);
+        }
+    }
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        Inventory topInventory = event.getView().getTopInventory();
+        if (topInventory.getHolder() instanceof StorageMenuHolder) {
+            event.setCancelled(true);
+        }
+    }
+
+    private void handleTopClick(
+        InventoryClickEvent event,
+        Player player,
+        StorageMenuHolder menuHolder,
+        int slot
+    ) {
+        if (slot < 0 || slot >= StorageMenu.SLOTS_PER_PAGE) {
+            handleNavClick(player, menuHolder, slot);
+            return;
+        }
+
+        if (event.getClick() != ClickType.SHIFT_LEFT && event.getClick() != ClickType.SHIFT_RIGHT
+                && event.getClick() != ClickType.LEFT) {
+            return;
+        }
+
+        List<StorageSlotView> slots = storageService.slots(player.getUniqueId());
+        int page = menuHolder.page();
+        int slotIndex = page * StorageMenu.SLOTS_PER_PAGE + slot;
+        if (slotIndex >= slots.size()) return;
+
+        StorageSlotView slotView = slots.get(slotIndex);
+        if (slotView.itemFingerprint().isEmpty() || slotView.quantity() == 0) return;
+
+        int maxStack = 64;
+        long toWithdraw = Math.min(maxStack, slotView.quantity());
+        int freeSpace = countFreeInventorySpace(player, (int) toWithdraw);
+        long actualWithdraw = Math.min(toWithdraw, freeSpace);
+        if (actualWithdraw <= 0) {
+            player.sendMessage("Your inventory is full.");
+            return;
+        }
+
+        VaultResult<ItemStack> result = storageService.withdraw(player.getUniqueId(), slotIndex, actualWithdraw);
+        if (result.succeeded()) {
+            result.value().ifPresent(item -> player.getInventory().addItem(item));
+            refreshMenu(player, menuHolder, storageService);
+        } else {
+            player.sendMessage("Withdraw failed: " + result.message());
+        }
+    }
+
+    private void handleBottomShiftClick(
+        InventoryClickEvent event,
+        Player player,
+        StorageMenuHolder menuHolder,
+        Inventory topInventory
+    ) {
+        if (event.getClick() != ClickType.SHIFT_LEFT && event.getClick() != ClickType.SHIFT_RIGHT) {
+            return;
+        }
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || clicked.getType().isAir()) return;
+
+        List<StorageSlotView> slots = storageService.slots(player.getUniqueId());
+        String fingerprint = ItemIdentity.fingerprint(clicked);
+
+        for (StorageSlotView slot : slots) {
+            if (slot.itemFingerprint().map(fp -> fp.equals(fingerprint)).orElse(false)) {
+                tryDeposit(player, menuHolder, slot.slotIndex(), clicked);
+                return;
+            }
+        }
+        player.sendMessage("No matching storage slot found. Use /deposit all to claim a new slot.");
+    }
+
+    private void tryDeposit(Player player, StorageMenuHolder menuHolder, int slotIndex, ItemStack item) {
+        VaultResult<Long> result = storageService.deposit(player.getUniqueId(), slotIndex, item);
+        if (result.succeeded()) {
+            long deposited = result.value().orElse(0L);
+            if (deposited > 0) {
+                ItemStack inInventory = item.clone();
+                inInventory.setAmount((int) Math.min(deposited, inInventory.getAmount()));
+                player.getInventory().removeItem(inInventory);
+                refreshMenu(player, menuHolder, storageService);
+            }
+        } else {
+            player.sendMessage("Deposit failed: " + result.message());
+        }
+    }
+
+    private void handleNavClick(Player player, StorageMenuHolder menuHolder, int slot) {
+        if (slot == StorageMenu.NAV_PREV_SLOT) {
+            StorageMenu.open(player, storageService, menuHolder.page() - 1);
+        } else if (slot == StorageMenu.NAV_NEXT_SLOT) {
+            StorageMenu.open(player, storageService, menuHolder.page() + 1);
+        }
+    }
+
+
+    private static void refreshMenu(Player player, StorageMenuHolder menuHolder, HavenVaultStorageService service) {
+        StorageMenu.open(player, service, menuHolder.page());
+    }
+
+    private static int countFreeInventorySpace(Player player, int requestedAmount) {
+        int free = 0;
+        for (ItemStack item : player.getInventory().getStorageContents()) {
+            if (item == null || item.getType().isAir()) {
+                free += 64;
+            }
+        }
+        return Math.min(free, requestedAmount);
+    }
+}

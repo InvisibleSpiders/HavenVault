@@ -369,6 +369,124 @@ class StorageSlotRepositoryTest {
             .hasMessageContaining("slotIndex");
     }
 
+    @Test
+    void depositToSlotStoresFingerprintAndQuantity() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("deposit-basic.db")
+        );
+        repository.setSlotCount(playerId, 1);
+
+        long deposited = repository.depositToSlot(playerId, 0, "fp-abc", new byte[]{1, 2, 3}, 10);
+
+        assertThat(deposited).isEqualTo(10);
+        assertThat(repository.findSlot(playerId, 0))
+            .hasValueSatisfying(slot -> {
+                assertThat(slot.itemFingerprint()).contains("fp-abc");
+                assertThat(slot.quantity()).isEqualTo(10);
+            });
+    }
+
+    @Test
+    void depositToSlotCapacityLimitCapsDeposit() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("deposit-cap.db")
+        );
+        repository.setSlotCount(playerId, 1);
+        repository.setSlotCapacity(playerId, 0, Capacity.limited(5));
+
+        long deposited = repository.depositToSlot(playerId, 0, "fp-abc", new byte[]{1}, 10);
+
+        assertThat(deposited).isEqualTo(5);
+        assertThat(repository.findSlot(playerId, 0))
+            .hasValueSatisfying(slot -> assertThat(slot.quantity()).isEqualTo(5));
+    }
+
+    @Test
+    void depositToSlotFingerprintMismatchThrows() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("deposit-mismatch.db")
+        );
+        repository.setSlotCount(playerId, 1);
+        repository.depositToSlot(playerId, 0, "fp-original", new byte[]{1}, 1);
+
+        assertThatThrownBy(() -> repository.depositToSlot(playerId, 0, "fp-different", new byte[]{2}, 1))
+            .isInstanceOf(FingerprintMismatchException.class);
+    }
+
+    @Test
+    void depositToSlotMissingSlotThrows() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("deposit-missing.db")
+        );
+
+        assertThatThrownBy(() -> repository.depositToSlot(playerId, 0, "fp", new byte[]{1}, 1))
+            .isInstanceOf(StorageSlotNotFoundException.class);
+    }
+
+    @Test
+    void withdrawFromSlotDecrementsQuantityAndReturnsBlob() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("withdraw-basic.db")
+        );
+        repository.setSlotCount(playerId, 1);
+        repository.depositToSlot(playerId, 0, "fp-xyz", new byte[]{9, 8, 7}, 10);
+
+        StorageWithdrawalResult result = repository.withdrawFromSlot(playerId, 0, 4);
+
+        assertThat(result.actual()).isEqualTo(4);
+        assertThat(result.blob()).containsExactly(9, 8, 7);
+        assertThat(repository.findSlot(playerId, 0))
+            .hasValueSatisfying(slot -> assertThat(slot.quantity()).isEqualTo(6));
+    }
+
+    @Test
+    void withdrawFromSlotClearsFingerprintWhenFullyDrained() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("withdraw-drain.db")
+        );
+        repository.setSlotCount(playerId, 1);
+        repository.depositToSlot(playerId, 0, "fp-xyz", new byte[]{1}, 3);
+
+        repository.withdrawFromSlot(playerId, 0, 3);
+
+        assertThat(repository.findSlot(playerId, 0))
+            .hasValueSatisfying(slot -> {
+                assertThat(slot.itemFingerprint()).isEmpty();
+                assertThat(slot.quantity()).isZero();
+            });
+    }
+
+    @Test
+    void withdrawFromEmptySlotReturnsZeroActual() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("withdraw-empty.db")
+        );
+        repository.setSlotCount(playerId, 1);
+
+        StorageWithdrawalResult result = repository.withdrawFromSlot(playerId, 0, 5);
+
+        assertThat(result.actual()).isZero();
+        assertThat(result.blob()).isNull();
+    }
+
+    @Test
+    void withdrawFromMissingSlotThrows() throws SQLException, IOException {
+        UUID playerId = UUID.randomUUID();
+        StorageSlotRepository repository = new StorageSlotRepository(
+            migratedDataSource("withdraw-missing.db")
+        );
+
+        assertThatThrownBy(() -> repository.withdrawFromSlot(playerId, 0, 1))
+            .isInstanceOf(StorageSlotNotFoundException.class);
+    }
+
     private DataSource migratedDataSource(String fileName) throws SQLException, IOException {
         DataSource dataSource = new DriverManagerDataSource(sqliteUrl(fileName));
         try (Connection connection = dataSource.getConnection();

@@ -91,6 +91,35 @@ class StorageServiceImplTest {
             .containsExactly(0);
     }
 
+    @Test
+    void depositNullItemReturnInvalidItem() {
+        service.setSlotCount(PLAYER_ID, 1);
+
+        VaultResult<Long> result = service.deposit(PLAYER_ID, 0, null);
+
+        assertThat(result.succeeded()).isFalse();
+        assertThat(result.failure()).contains(VaultFailure.INVALID_ITEM);
+    }
+
+    @Test
+    void withdrawFromEmptySlotReturnsSlotFull() {
+        service.setSlotCount(PLAYER_ID, 1);
+
+        VaultResult<org.bukkit.inventory.ItemStack> result = service.withdraw(PLAYER_ID, 0, 1);
+
+        assertThat(result.succeeded()).isFalse();
+        assertThat(result.failure()).contains(VaultFailure.SLOT_FULL);
+    }
+
+    @Test
+    void withdrawFromMissingSlotReturnsNoSlot() {
+        VaultResult<org.bukkit.inventory.ItemStack> result = service.withdraw(PLAYER_ID, 99, 1);
+
+        assertThat(result.succeeded()).isFalse();
+        assertThat(result.failure()).contains(VaultFailure.NO_SLOT);
+    }
+
+
     private static void applyStorageSchema(DataSource dataSource) throws Exception {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
