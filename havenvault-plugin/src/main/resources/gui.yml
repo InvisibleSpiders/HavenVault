@@ -154,6 +154,7 @@ gui:
 
     server-bank:
       title: "Server Bank"
+      wallet-balance-line: "Wallet: {wallet}"
       bank-balance-line: "Your bank: {bank_balance}"
       server-balance-line: "Server bank: {server_bank}"
       next-milestone-line: "Next goal: {next_milestone} ({remaining} remaining)"
