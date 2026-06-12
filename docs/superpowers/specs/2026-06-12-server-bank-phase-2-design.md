@@ -84,7 +84,7 @@ The active server-bank milestone bonus is added on top of the player's normal ba
 
 Players with `havenvault.serverbank.exempt.interest` do not receive the bonus. The `/bank` dialog should hide or show a configurable exemption line for these players instead of implying they are receiving the bonus.
 
-The bonus should respect existing interest caps. Phase 2 does not add a cap bypass setting.
+The personal `bank.rates.max-rate` cap continues to cap the personal/streak portion. The server-bank milestone bonus is added after that cap, while the existing daily interest cap and bank balance headroom still limit the final money earned. Phase 2 does not add a cap bypass setting.
 
 The `/bank` dialog shows:
 
