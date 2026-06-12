@@ -51,6 +51,21 @@ class ConfigMergeTest {
     }
 
     @Test
+    void serverBankEnabledDefault_isAddedAndReportedAsNewKey() {
+        YamlConfiguration current = new YamlConfiguration();
+        current.set("bank.interest-rate", 2.5);
+
+        YamlConfiguration defaults = new YamlConfiguration();
+        defaults.set("bank.interest-rate", 1.0);
+        defaults.set("server-bank.enabled", true);
+
+        Set<String> newKeys = applyDefaults(current, defaults);
+
+        assertThat(current.getBoolean("server-bank.enabled")).isTrue();
+        assertThat(newKeys).containsExactlyInAnyOrder("server-bank", "server-bank.enabled");
+    }
+
+    @Test
     void userCustomKeys_notInDefaults_arePreserved() {
         YamlConfiguration current = new YamlConfiguration();
         current.set("bank.interest-rate", 2.5);

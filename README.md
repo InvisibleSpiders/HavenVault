@@ -28,6 +28,7 @@ Admin storage commands are planned for the next PR. Until those commands land, s
 | `/vault` | `/havenvault` | `havenvault.use` | Opens the primary HavenVault command surface. |
 | `/storage` | `/store` | `havenvault.storage` | Opens virtual item storage. |
 | `/bank` | `/vbank` | `havenvault.bank` | Opens the player bank. |
+| `/serverbank` | `/sbank` | `havenvault.serverbank` | View the community server-bank balance or donate with `/serverbank deposit <amount>`. |
 | `/armory` | `/gear`, `/sets` | `havenvault.armory` | Opens saved gear and set management. |
 | `/deposit` | None | `havenvault.storage` | Deposits eligible items into virtual storage. |
 
@@ -37,9 +38,11 @@ Admin storage commands are planned for the next PR. Until those commands land, s
 | `havenvault.use` | Everyone | Allows use of the primary HavenVault command surface. |
 | `havenvault.storage` | Everyone | Allows use of virtual item storage. |
 | `havenvault.bank` | Everyone | Allows use of the player bank. |
+| `havenvault.serverbank` | Everyone | Allows player access to `/serverbank`. |
 | `havenvault.armory` | Everyone | Allows use of armory gear sets. |
 | `havenvault.admin.storage` | Operators | Allows administration of virtual item storage. |
 | `havenvault.admin.bank` | Operators | Allows administration of player bank systems. |
+| `havenvault.admin.serverbank` | Operators | Allows server-bank ledger administration. |
 | `havenvault.admin.armory` | Operators | Allows administration of armory gear sets. |
 | `havenvault.admin.backup` | Operators | Allows administration of HavenVault backups. |
-| `havenvault.admin` | Operators | Parent permission for storage, bank, armory, and backup administration nodes. |
+| `havenvault.admin` | Operators | Parent permission for storage, bank, server-bank, armory, and backup administration nodes. |

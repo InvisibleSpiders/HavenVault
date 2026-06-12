@@ -25,12 +25,14 @@ class PluginDescriptorTest {
         assertThat(plugin.getStringList("depend")).containsExactly("HavenCore");
         assertThat(plugin.getStringList("softdepend")).containsExactly("PlaceholderAPI");
 
-        assertCommand(plugin, "hvault", "havenvault");
+        assertCommand(plugin, "hvault", "havenvault", "vault");
         assertCommandPermission(plugin, "hvault", "havenvault.use");
         assertCommand(plugin, "storage", "store");
         assertCommandPermission(plugin, "storage", "havenvault.storage");
         assertCommand(plugin, "bank", "vbank");
         assertCommandPermission(plugin, "bank", "havenvault.bank");
+        assertCommand(plugin, "serverbank", "sbank");
+        assertCommandPermission(plugin, "serverbank", "havenvault.serverbank");
         assertCommand(plugin, "armory", "gear", "sets");
         assertCommandPermission(plugin, "armory", "havenvault.armory");
         assertCommand(plugin, "deposit");
@@ -39,15 +41,18 @@ class PluginDescriptorTest {
         assertPermission(pluginDescriptor, "havenvault.use");
         assertPermission(pluginDescriptor, "havenvault.storage");
         assertPermission(pluginDescriptor, "havenvault.bank");
+        assertPermission(pluginDescriptor, "havenvault.serverbank");
         assertPermission(pluginDescriptor, "havenvault.armory");
         assertPermission(pluginDescriptor, "havenvault.admin.storage");
         assertPermission(pluginDescriptor, "havenvault.admin.bank");
+        assertPermission(pluginDescriptor, "havenvault.admin.serverbank");
         assertPermission(pluginDescriptor, "havenvault.admin.armory");
         assertPermission(pluginDescriptor, "havenvault.admin.backup");
 
         assertThat(pluginDescriptor).contains(
             "      havenvault.admin.storage: true",
             "      havenvault.admin.bank: true",
+            "      havenvault.admin.serverbank: true",
             "      havenvault.admin.armory: true",
             "      havenvault.admin.backup: true"
         );
@@ -62,9 +67,12 @@ class PluginDescriptorTest {
             "`havenvault.use`",
             "`havenvault.storage`",
             "`havenvault.bank`",
+            "`/serverbank`",
+            "`havenvault.serverbank`",
             "`havenvault.armory`",
             "`havenvault.admin.storage`",
             "`havenvault.admin.bank`",
+            "`havenvault.admin.serverbank`",
             "`havenvault.admin.armory`",
             "`havenvault.admin.backup`"
         );
@@ -96,13 +104,14 @@ class PluginDescriptorTest {
         assertThat(config.getInt("bank.max-offline-accrual-days")).isEqualTo(7);
         assertThat(config.getString("bank.rates.daily-interest")).isNotBlank();
         assertThat(config.getString("bank.caps.max-balance")).isNotBlank();
+        assertThat(config.getBoolean("server-bank.enabled")).isTrue();
         assertThat(config.getString("date.timezone")).isEqualTo("system");
 
         assertThat(config.getConfigurationSection("armory")).isNotNull();
         assertThat(config.getBoolean("backups.enabled")).isTrue();
         assertThat(config.getInt("backups.retain-days")).isPositive();
         assertThat(config.getStringList("backups.systems"))
-            .contains("storage", "bank", "armory", "upgrades");
+            .contains("storage", "bank", "server-bank", "armory", "upgrades");
     }
 
     @Test
@@ -112,6 +121,7 @@ class PluginDescriptorTest {
         assertMessage(messages, "player.no-permission");
         assertMessage(messages, "bank.interest-collected");
         assertMessage(messages, "bank.login-collection");
+        assertMessage(messages, "server-bank.deposit-success");
         assertMessage(messages, "storage.blacklisted");
         assertMessage(messages, "storage.occupied");
         assertMessage(messages, "storage.full");
@@ -120,6 +130,7 @@ class PluginDescriptorTest {
         assertMessage(messages, "armory.unsafe");
         assertMessage(messages, "admin.backup-created");
         assertMessage(messages, "admin.backup-failed");
+        assertMessage(messages, "admin.server-bank.adjusted");
     }
 
     private static YamlConfiguration load(String resourceName) {
