@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +57,9 @@ public final class ArmoryBackupSystem implements BackupSystem {
             row.put("slotIndex", slot.slotIndex());
             row.put("name", slot.name());
             row.put("occupied", slot.occupied());
+            row.put("itemsBlob", slot.itemsBlob()
+                .map(blob -> Base64.getEncoder().encodeToString(blob))
+                .orElse(null));
             rows.add(row);
         }
         return rows;

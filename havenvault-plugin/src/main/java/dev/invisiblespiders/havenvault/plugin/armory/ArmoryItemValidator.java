@@ -1,6 +1,7 @@
 package dev.invisiblespiders.havenvault.plugin.armory;
 
 import java.util.Optional;
+import org.bukkit.Material;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
@@ -25,7 +26,7 @@ public final class ArmoryItemValidator {
 
     public Optional<String> validate(ItemStack[] equipment) {
         for (ItemStack item : equipment) {
-            if (item == null || item.getType().isAir()) continue;
+            if (item == null || item.getType() == Material.AIR) continue;
             if (rejectUnsafeEnchantments) {
                 Optional<String> enchantError = checkUnsafeEnchantments(item);
                 if (enchantError.isPresent()) return enchantError;

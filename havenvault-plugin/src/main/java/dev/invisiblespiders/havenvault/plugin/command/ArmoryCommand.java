@@ -78,6 +78,7 @@ public final class ArmoryCommand implements CommandExecutor, TabCompleter {
         VaultResult<ArmorySetView> result = armoryService.saveSet(
             player.getUniqueId(), emptySlot.get().slotIndex(), name, equipment);
         if (result.succeeded()) {
+            ArmoryMenuListener.removeEquipment(player);
             player.sendMessage("§aArmory set saved.");
         } else {
             player.sendMessage("§cFailed to save: " + result.message());
@@ -100,7 +101,13 @@ public final class ArmoryCommand implements CommandExecutor, TabCompleter {
             player.sendMessage("§cFailed to equip: " + result.message());
             return;
         }
-        applyEquipment(player, result.value().orElse(new ItemStack[0]));
+        ArmoryMenuListener.returnEquipmentToInventory(player);
+        VaultResult<ArmorySetView> clearResult = armoryService.clearSet(player.getUniqueId(), set.slotIndex());
+        if (!clearResult.succeeded()) {
+            player.sendMessage("§cFailed to clear equipped set: " + clearResult.message());
+            return;
+        }
+        ArmoryMenuListener.applyEquipment(player, result.value().orElse(new ItemStack[0]));
         player.sendMessage("§aArmory set equipped.");
     }
 
@@ -175,18 +182,6 @@ public final class ArmoryCommand implements CommandExecutor, TabCompleter {
             return null;
         }
         return sets.get(displayIndex - 1);
-    }
-
-    private static void applyEquipment(Player player, ItemStack[] equipment) {
-        var inv = player.getInventory();
-        ItemStack[] armor = new ItemStack[4];
-        if (equipment.length > 0) armor[3] = equipment[0];
-        if (equipment.length > 1) armor[2] = equipment[1];
-        if (equipment.length > 2) armor[1] = equipment[2];
-        if (equipment.length > 3) armor[0] = equipment[3];
-        inv.setArmorContents(armor);
-        if (equipment.length > 4 && equipment[4] != null) inv.setItemInMainHand(equipment[4]);
-        if (equipment.length > 5 && equipment[5] != null) inv.setItemInOffHand(equipment[5]);
     }
 
     @Override

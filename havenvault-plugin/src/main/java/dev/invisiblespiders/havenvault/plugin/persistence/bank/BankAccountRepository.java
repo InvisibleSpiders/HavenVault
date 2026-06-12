@@ -6,6 +6,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,6 +81,12 @@ public final class BankAccountRepository {
         SELECT player_id, balance, balance_cap, streak_days, rate_modifier, last_accrual_date
         FROM havenvault_bank_accounts
         ORDER BY player_id
+        """;
+
+    private static final String FIND_ALL_UPGRADES_SQL = """
+        SELECT player_id, upgrade_id, purchased_at
+        FROM havenvault_bank_upgrades
+        ORDER BY player_id, purchased_at, upgrade_id
         """;
 
     private final DataSource dataSource;
@@ -266,6 +273,18 @@ public final class BankAccountRepository {
         return List.copyOf(accounts);
     }
 
+    public List<PurchasedUpgradeRecord> findAllPurchasedUpgrades() throws SQLException {
+        List<PurchasedUpgradeRecord> upgrades = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_ALL_UPGRADES_SQL);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                upgrades.add(mapPurchasedUpgrade(rs));
+            }
+        }
+        return List.copyOf(upgrades);
+    }
+
     private BankAccountRecord getOrCreateInConnection(Connection conn, UUID playerId)
             throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(INSERT_DEFAULT_ACCOUNT_SQL)) {
@@ -312,6 +331,15 @@ public final class BankAccountRepository {
             rs.getInt("streak_days"),
             rs.getBigDecimal("rate_modifier"),
             Optional.ofNullable(accrualDate).map(Date::toLocalDate)
+        );
+    }
+
+    private static PurchasedUpgradeRecord mapPurchasedUpgrade(ResultSet rs) throws SQLException {
+        Timestamp purchasedAt = rs.getTimestamp("purchased_at");
+        return new PurchasedUpgradeRecord(
+            UUID.fromString(rs.getString("player_id")),
+            rs.getString("upgrade_id"),
+            purchasedAt.toInstant()
         );
     }
 

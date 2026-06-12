@@ -11,10 +11,12 @@ import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotNot
 import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotRecord;
 import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotRepository;
 import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageWithdrawalResult;
-import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
+import dev.invisiblespiders.havenvault.plugin.storage.DefaultStorageItemCodec;
+import dev.invisiblespiders.havenvault.plugin.storage.StorageItemCodec;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.inventory.ItemStack;
 
@@ -22,13 +24,21 @@ public final class StorageServiceImpl implements HavenVaultStorageService {
     private static final String PERSISTENCE_NOT_INITIALIZED =
         "Storage persistence is not initialized.";
     private final StorageSlotRepository repository;
+    private final StorageItemCodec itemCodec;
 
     public StorageServiceImpl() {
         this.repository = null;
+        this.itemCodec = DefaultStorageItemCodec.INSTANCE;
     }
 
     public StorageServiceImpl(StorageSlotRepository repository) {
         this.repository = Objects.requireNonNull(repository, "repository");
+        this.itemCodec = DefaultStorageItemCodec.INSTANCE;
+    }
+
+    StorageServiceImpl(StorageSlotRepository repository, StorageItemCodec itemCodec) {
+        this.repository = Objects.requireNonNull(repository, "repository");
+        this.itemCodec = Objects.requireNonNull(itemCodec, "itemCodec");
     }
 
     @Override
@@ -101,8 +111,8 @@ public final class StorageServiceImpl implements HavenVaultStorageService {
         if (item == null || item.getType().isAir()) {
             return VaultResult.failure(VaultFailure.INVALID_ITEM, "Item is null or air.");
         }
-        String fingerprint = ItemIdentity.fingerprint(item);
-        byte[] blob = ItemIdentity.toBlob(item);
+        String fingerprint = itemCodec.fingerprint(item);
+        byte[] blob = itemCodec.toBlob(item);
         try {
             long deposited = repository.depositToSlot(playerId, slotIndex, fingerprint, blob, item.getAmount());
             if (deposited == 0) return VaultResult.failure(VaultFailure.SLOT_FULL, "Storage slot is full.");
@@ -123,12 +133,20 @@ public final class StorageServiceImpl implements HavenVaultStorageService {
             return VaultResult.failure(VaultFailure.STORAGE_ERROR, "requestedAmount must be positive.");
         }
         try {
-            StorageWithdrawalResult withdrawal = repository.withdrawFromSlot(playerId, slotIndex, requestedAmount);
+            Optional<StorageSlotRecord> slot = repository.findSlot(playerId, slotIndex);
+            if (slot.isEmpty()) {
+                return VaultResult.failure(VaultFailure.NO_SLOT, "Storage slot " + slotIndex + " does not exist.");
+            }
+            if (slot.get().quantity() == 0 || slot.get().itemBlob().isEmpty()) {
+                return VaultResult.failure(VaultFailure.SLOT_FULL, "No items to withdraw.");
+            }
+            ItemStack item = itemCodec.fromBlob(slot.get().itemBlob().orElseThrow());
+            long safeAmount = Math.min(requestedAmount, item.getMaxStackSize());
+            StorageWithdrawalResult withdrawal = repository.withdrawFromSlot(playerId, slotIndex, safeAmount);
             if (withdrawal.actual() == 0 || withdrawal.blob() == null) {
                 return VaultResult.failure(VaultFailure.SLOT_FULL, "No items to withdraw.");
             }
-            ItemStack item = ItemIdentity.fromBlob(withdrawal.blob());
-            item.setAmount((int) Math.min(withdrawal.actual(), item.getMaxStackSize()));
+            item.setAmount((int) withdrawal.actual());
             return VaultResult.success(item);
         } catch (StorageSlotNotFoundException e) {
             return VaultResult.failure(VaultFailure.NO_SLOT, e.getMessage());

@@ -107,8 +107,22 @@ public final class BankServiceImpl implements HavenVaultBankService {
 
         try {
             BankAccountRecord updated = repository.applyWithdrawal(playerId, amount);
-            economy.deposit(playerId, amount.setScale(2, RoundingMode.HALF_UP).doubleValue());
-            return VaultResult.success(toView(updated));
+            double walletAmount = amount.setScale(2, RoundingMode.HALF_UP).doubleValue();
+            try {
+                if (economy.deposit(playerId, walletAmount)) {
+                    return VaultResult.success(toView(updated));
+                }
+                repository.applyDeposit(playerId, amount);
+                return VaultResult.failure(VaultFailure.ECONOMY_UNAVAILABLE,
+                    "Economy deposit failed; bank balance restored.");
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    repository.applyDeposit(playerId, amount);
+                } catch (SQLException | RuntimeException compensationFailure) {
+                    e.addSuppressed(compensationFailure);
+                }
+                return bankError(e);
+            }
         } catch (InsufficientBankBalanceException e) {
             return VaultResult.failure(VaultFailure.INSUFFICIENT_FUNDS, e.getMessage());
         } catch (SQLException | RuntimeException e) {

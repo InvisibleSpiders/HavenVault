@@ -8,6 +8,7 @@ import dev.invisiblespiders.havenvault.api.model.VaultFailure;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotRepository;
 import dev.invisiblespiders.havenvault.plugin.persistence.support.DriverManagerDataSource;
+import dev.invisiblespiders.havenvault.plugin.storage.StorageItemCodec;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -19,6 +20,10 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.bukkit.inventory.ItemStack;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class StorageServiceImplTest {
     private static final UUID PLAYER_ID =
@@ -32,12 +37,15 @@ class StorageServiceImplTest {
 
     private DataSource dataSource;
     private StorageServiceImpl service;
+    private ItemStack storedStack;
 
     @BeforeEach
     void setUp() throws Exception {
         dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("service.db"));
         applyStorageSchema(dataSource);
-        service = new StorageServiceImpl(new StorageSlotRepository(dataSource));
+        storedStack = mock(ItemStack.class);
+        when(storedStack.getMaxStackSize()).thenReturn(64);
+        service = new StorageServiceImpl(new StorageSlotRepository(dataSource), fakeCodec(storedStack));
     }
 
     @Test
@@ -119,6 +127,19 @@ class StorageServiceImplTest {
         assertThat(result.failure()).contains(VaultFailure.NO_SLOT);
     }
 
+    @Test
+    void withdrawMoreThanOneStackOnlyRemovesReturnedStack() throws Exception {
+        service.setSlotCount(PLAYER_ID, 1);
+        occupySlot(PLAYER_ID, 0, new byte[] {1, 2, 3}, 128);
+
+        VaultResult<ItemStack> result = service.withdraw(PLAYER_ID, 0, 128);
+
+        assertThat(result.succeeded()).isTrue();
+        assertThat(result.value()).containsSame(storedStack);
+        verify(storedStack).setAmount(64);
+        assertThat(service.slots(PLAYER_ID).getFirst().quantity()).isEqualTo(64);
+    }
+
 
     private static void applyStorageSchema(DataSource dataSource) throws Exception {
         try (Connection connection = dataSource.getConnection();
@@ -144,5 +165,43 @@ class StorageServiceImplTest {
             statement.setInt(5, slotIndex);
             statement.executeUpdate();
         }
+    }
+
+    private void occupySlot(UUID playerId, int slotIndex, byte[] itemBlob, long quantity) throws Exception {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                 UPDATE havenvault_storage_slots
+                 SET item_fingerprint = ?,
+                     item_blob = ?,
+                     quantity = ?
+                 WHERE player_id = ?
+                   AND slot_index = ?
+                 """)) {
+            statement.setString(1, "fingerprint:" + slotIndex);
+            statement.setBytes(2, itemBlob);
+            statement.setLong(3, quantity);
+            statement.setString(4, playerId.toString());
+            statement.setInt(5, slotIndex);
+            statement.executeUpdate();
+        }
+    }
+
+    private static StorageItemCodec fakeCodec(ItemStack item) {
+        return new StorageItemCodec() {
+            @Override
+            public String fingerprint(ItemStack item) {
+                return "unused";
+            }
+
+            @Override
+            public byte[] toBlob(ItemStack item) {
+                return new byte[] {1};
+            }
+
+            @Override
+            public ItemStack fromBlob(byte[] blob) {
+                return item;
+            }
+        };
     }
 }
