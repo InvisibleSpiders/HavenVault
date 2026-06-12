@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -19,6 +20,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 public final class ArmoryCommand implements CommandExecutor, TabCompleter {
+
+    private static final Pattern MAGIC_PATTERN   = Pattern.compile("&[kK]");
+    private static final Pattern COLOR_PATTERN   = Pattern.compile("&[0-9a-fA-F]");
+    private static final Pattern FORMAT_PATTERN  = Pattern.compile("&[lLmMnNoOrR]");
+    private static final Pattern MM_TAG_PATTERN  = Pattern.compile("<[a-zA-Z/]");
+
 
     private final HavenVaultArmoryService armoryService;
     private final Supplier<ArmoryItemValidator> validator;
@@ -120,12 +127,37 @@ public final class ArmoryCommand implements CommandExecutor, TabCompleter {
         ArmorySetView set = resolveDisplaySlot(player, args[1]);
         if (set == null) return;
         String name = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
+        Optional<String> permError = checkRenameFormatting(player, name);
+        if (permError.isPresent()) {
+            player.sendMessage("§c" + permError.get());
+            return;
+        }
         VaultResult<ArmorySetView> result = armoryService.rename(player.getUniqueId(), set.slotIndex(), name);
         if (result.succeeded()) {
             player.sendMessage("§aArmory slot renamed to §f" + name + "§a.");
         } else {
             player.sendMessage("§cFailed to rename: " + result.message());
         }
+    }
+
+    private static Optional<String> checkRenameFormatting(Player player, String name) {
+        if (MAGIC_PATTERN.matcher(name).find()
+                && !player.hasPermission("havenvault.armory.rename.magic")) {
+            return Optional.of("You don't have permission to use &k (magic/obfuscated) in set names.");
+        }
+        if (COLOR_PATTERN.matcher(name).find()
+                && !player.hasPermission("havenvault.armory.rename.color")) {
+            return Optional.of("You don't have permission to use color codes in set names.");
+        }
+        if (FORMAT_PATTERN.matcher(name).find()
+                && !player.hasPermission("havenvault.armory.rename.format")) {
+            return Optional.of("You don't have permission to use formatting codes in set names.");
+        }
+        if (MM_TAG_PATTERN.matcher(name).find()
+                && !player.hasPermission("havenvault.armory.rename.minimessage")) {
+            return Optional.of("You don't have permission to use MiniMessage formatting in set names.");
+        }
+        return Optional.empty();
     }
 
     /** Resolves 1-based display index from user input to the ArmorySetView, or sends an error and returns null. */
