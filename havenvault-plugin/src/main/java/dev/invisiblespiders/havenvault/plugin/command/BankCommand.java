@@ -8,6 +8,7 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.dialog.BankDialog;
+import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
@@ -24,17 +25,20 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
     private final HavenVaultStorageService storageService;
     private final HavenEconomyService economy;
     private final Supplier<UpgradeRegistry> upgradeRegistry;
+    private final Supplier<GuiSettings.BankDialogSettings> dialogSettings;
 
     public BankCommand(
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
-        Supplier<UpgradeRegistry> upgradeRegistry
+        Supplier<UpgradeRegistry> upgradeRegistry,
+        Supplier<GuiSettings.BankDialogSettings> dialogSettings
     ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
         this.economy = economy;
         this.upgradeRegistry = Objects.requireNonNull(upgradeRegistry, "upgradeRegistry");
+        this.dialogSettings = Objects.requireNonNull(dialogSettings, "dialogSettings");
     }
 
     @Override
@@ -44,7 +48,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length == 0) {
-            BankDialog.show(player, bankService, storageService, economy, upgradeRegistry.get());
+            BankDialog.show(player, bankService, storageService, economy, upgradeRegistry.get(), dialogSettings.get());
             return true;
         }
         switch (args[0].toLowerCase()) {

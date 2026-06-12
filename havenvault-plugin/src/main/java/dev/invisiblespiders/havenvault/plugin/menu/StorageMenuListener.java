@@ -41,7 +41,7 @@ public final class StorageMenuListener implements Listener {
         if (inTopInventory) {
             handleTopClick(event, player, menuHolder, rawSlot);
         } else {
-            handleBottomShiftClick(event, player, menuHolder, topInventory);
+            handleBottomClick(event, player, menuHolder, topInventory);
         }
     }
 
@@ -60,12 +60,12 @@ public final class StorageMenuListener implements Listener {
         int slot
     ) {
         if (slot < 0 || slot >= GuiSettings.StorageGui.SLOTS_PER_PAGE) {
-            handleNavClick(player, menuHolder, slot);
+            handleBottomRowClick(player, menuHolder, slot);
             return;
         }
 
-        if (event.getClick() != ClickType.SHIFT_LEFT && event.getClick() != ClickType.SHIFT_RIGHT
-                && event.getClick() != ClickType.LEFT) {
+        ClickType click = event.getClick();
+        if (click != ClickType.SHIFT_LEFT && click != ClickType.SHIFT_RIGHT && click != ClickType.LEFT) {
             return;
         }
 
@@ -76,7 +76,6 @@ public final class StorageMenuListener implements Listener {
 
         StorageSlotView slotView = slots.get(slotIndex);
         if (slotView.itemFingerprint().isEmpty() || slotView.quantity() == 0) {
-            // Deposit cursor item onto empty slot
             ItemStack cursor = player.getItemOnCursor();
             if (cursor != null && !cursor.getType().isAir()) {
                 tryCursorDeposit(player, menuHolder, slotIndex, cursor);
@@ -84,12 +83,13 @@ public final class StorageMenuListener implements Listener {
             return;
         }
 
-        int maxStack = 64;
-        long toWithdraw = Math.min(maxStack, slotView.quantity());
-        int freeSpace = countFreeInventorySpace(player, (int) toWithdraw);
+        // LEFT = one stack (64), SHIFT = all stored
+        boolean isShift = event.isShiftClick();
+        long toWithdraw = isShift ? slotView.quantity() : Math.min(64L, slotView.quantity());
+        int freeSpace = countFreeInventorySpace(player, (int) Math.min(toWithdraw, Integer.MAX_VALUE));
         long actualWithdraw = Math.min(toWithdraw, freeSpace);
         if (actualWithdraw <= 0) {
-            player.sendMessage("Your inventory is full.");
+            player.sendMessage("§cInventory full.");
             return;
         }
 
@@ -98,17 +98,18 @@ public final class StorageMenuListener implements Listener {
             result.value().ifPresent(item -> player.getInventory().addItem(item));
             refreshMenu(player, menuHolder);
         } else {
-            player.sendMessage("Withdraw failed: " + result.message());
+            player.sendMessage("§cWithdraw failed: " + result.message());
         }
     }
 
-    private void handleBottomShiftClick(
+    private void handleBottomClick(
         InventoryClickEvent event,
         Player player,
         StorageMenuHolder menuHolder,
         Inventory topInventory
     ) {
-        if (event.getClick() != ClickType.SHIFT_LEFT && event.getClick() != ClickType.SHIFT_RIGHT) {
+        ClickType click = event.getClick();
+        if (click != ClickType.SHIFT_LEFT && click != ClickType.SHIFT_RIGHT && click != ClickType.LEFT) {
             return;
         }
         ItemStack clicked = event.getCurrentItem();
@@ -123,7 +124,6 @@ public final class StorageMenuListener implements Listener {
                 return;
             }
         }
-        // No fingerprint match — claim first empty slot (mirrors /deposit all for single item)
         for (StorageSlotView slot : slots) {
             if (slot.itemFingerprint().isEmpty()) {
                 tryDeposit(player, menuHolder, slot.slotIndex(), clicked);
@@ -149,7 +149,7 @@ public final class StorageMenuListener implements Listener {
                 refreshMenu(player, menuHolder);
             }
         } else {
-            player.sendMessage("Deposit failed: " + result.message());
+            player.sendMessage("§cDeposit failed: " + result.message());
         }
     }
 
@@ -164,17 +164,32 @@ public final class StorageMenuListener implements Listener {
                 refreshMenu(player, menuHolder);
             }
         } else {
-            player.sendMessage("Deposit failed: " + result.message());
+            player.sendMessage("§cDeposit failed: " + result.message());
         }
     }
 
-    private void handleNavClick(Player player, StorageMenuHolder menuHolder, int slot) {
-        GuiSettings.StorageGui g = gui.get();
-        if (slot == g.navPrevSlot) {
-            StorageMenu.open(player, storageService, menuHolder.page() - 1, g);
-        } else if (slot == g.navNextSlot) {
-            StorageMenu.open(player, storageService, menuHolder.page() + 1, g);
+    private void handleBottomRowClick(Player player, StorageMenuHolder menuHolder, int slot) {
+        int bottomRowStart = GuiSettings.StorageGui.SLOTS_PER_PAGE;
+        int bottomRowEnd   = GuiSettings.StorageGui.INVENTORY_SIZE - 1;
+        if (slot < bottomRowStart || slot > bottomRowEnd) return;
+
+        List<StorageSlotView> allSlots = storageService.slots(player.getUniqueId());
+        int total = Math.max(1,
+            (int) Math.ceil((double) allSlots.size() / GuiSettings.StorageGui.SLOTS_PER_PAGE));
+        int bottomRowSize = GuiSettings.StorageGui.INVENTORY_SIZE - bottomRowStart;
+
+        int startPage, startSlot;
+        if (total <= bottomRowSize) {
+            startPage = 0;
+            startSlot = bottomRowStart + (bottomRowSize - total) / 2;
+        } else {
+            startPage = Math.max(0, Math.min(menuHolder.page() - bottomRowSize / 2, total - bottomRowSize));
+            startSlot = bottomRowStart;
         }
+
+        int relative = slot - startSlot;
+        if (relative < 0 || relative >= Math.min(total, bottomRowSize)) return;
+        StorageMenu.open(player, storageService, startPage + relative, gui.get());
     }
 
     private void refreshMenu(Player player, StorageMenuHolder menuHolder) {

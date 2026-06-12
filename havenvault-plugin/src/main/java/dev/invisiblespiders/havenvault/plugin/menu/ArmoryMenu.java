@@ -4,9 +4,14 @@ import dev.invisiblespiders.havenvault.api.model.ArmorySetView;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import java.util.List;
 import java.util.Map;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 public final class ArmoryMenu {
 
@@ -38,13 +43,36 @@ public final class ArmoryMenu {
         player.openInventory(inv);
     }
 
-    private static org.bukkit.inventory.ItemStack setItem(
-        ArmorySetView set, int displayIndex, GuiSettings.ArmoryGui gui
-    ) {
+    private static ItemStack setItem(ArmorySetView set, int displayIndex, GuiSettings.ArmoryGui gui) {
         if (set.occupied()) {
-            String name = set.name().isEmpty() ? "Set " + displayIndex : set.name();
-            return gui.occupiedSet.build(Map.of("set_name", name));
+            String rawName = set.name().isEmpty() ? "Set " + displayIndex : set.name();
+            // Build base item to get material, lore, and flags from the config template
+            ItemStack item = gui.occupiedSet.build(Map.of("set_name", ""));
+            ItemMeta meta = item.getItemMeta();
+            if (meta != null) {
+                // Parse the template prefix/suffix (e.g. "&b" from "&b{set_name}")
+                String template = gui.occupiedSet.name();
+                int ph = template.indexOf("{set_name}");
+                String prefix = ph >= 0 ? template.substring(0, ph) : template;
+                String suffix = ph >= 0 ? template.substring(ph + "{set_name}".length()) : "";
+                Component prefixComp = LegacyComponentSerializer.legacyAmpersand().deserialize(prefix);
+                Component suffixComp = suffix.isEmpty() ? Component.empty()
+                    : LegacyComponentSerializer.legacyAmpersand().deserialize(suffix);
+                // Parse user-provided name: MiniMessage tags or legacy & codes
+                meta.displayName(prefixComp.append(parseUserName(rawName)).append(suffixComp));
+                item.setItemMeta(meta);
+            }
+            return item;
         }
         return gui.emptySet.build(Map.of("set_index", String.valueOf(displayIndex)));
+    }
+
+    private static Component parseUserName(String raw) {
+        if (raw.contains("<") && raw.contains(">")) {
+            try {
+                return MiniMessage.miniMessage().deserialize(raw);
+            } catch (Exception ignored) {}
+        }
+        return LegacyComponentSerializer.legacyAmpersand().deserialize(raw);
     }
 }
