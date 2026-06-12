@@ -37,7 +37,7 @@ import org.bukkit.entity.Player;
 public final class ServerBankDialog {
 
     private static final String AMOUNT_KEY = "amount";
-    private static final String SOURCE_KEY = "source-from-bank";
+    private static final String SOURCE_KEY = "source_from_bank";
 
     public enum FundingSource {
         WALLET,
@@ -190,6 +190,10 @@ public final class ServerBankDialog {
     static FundingSource selectedFundingSource(Boolean useBank, FundingSource fallback) {
         if (useBank == null) return fallback;
         return useBank ? FundingSource.BANK : FundingSource.WALLET;
+    }
+
+    static List<String> inputKeys() {
+        return List.of(AMOUNT_KEY, SOURCE_KEY);
     }
 
     static Optional<BigDecimal> presetAmount(

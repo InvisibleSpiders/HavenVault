@@ -50,6 +50,11 @@ class ServerBankDialogTest {
     }
 
     @Test
+    void dialogInputKeysUsePaperSafeNames() {
+        assertThat(ServerBankDialog.inputKeys()).allMatch(key -> key.matches("[A-Za-z0-9_]+"));
+    }
+
+    @Test
     void presetAmountUsesSelectedSourceAtClickTime() {
         BigDecimal bankBalance = new BigDecimal("25.00");
         BigDecimal walletBalance = new BigDecimal("100.00");
