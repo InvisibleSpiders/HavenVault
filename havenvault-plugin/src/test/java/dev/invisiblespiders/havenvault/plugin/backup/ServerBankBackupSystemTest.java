@@ -53,8 +53,40 @@ class ServerBankBackupSystemTest {
             }
             json = builder.toString();
         }
-        assertThat(json).contains("\"balance\":\"45.00\"");
+        assertThat(json).contains("\"balance\":\"45\"");
         assertThat(json).contains("\"type\":\"PLAYER_DONATION\"");
         assertThat(json).contains("\"playerName\":\"SpiderFriend\"");
+    }
+
+    @Test
+    void exportWritesNonTwoScaleMoneyAsPlainStrings() throws Exception {
+        DataSource dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("server-bank.db"));
+        try (Connection c = dataSource.getConnection(); Statement s = c.createStatement()) {
+            s.executeUpdate(Files.readString(MIGRATION));
+        }
+        ServerBankRepository repository = new ServerBankRepository(dataSource);
+        repository.recordDonation(
+            UUID.fromString("00000000-0000-0000-0000-000000000404"),
+            "ScaleFriend",
+            new BigDecimal("45.123"),
+            "test"
+        );
+        Path output = tempDir.resolve("server-bank-precise.json.gz");
+
+        new ServerBankBackupSystem(repository).export(output);
+
+        String json;
+        try (GZIPInputStream gzip = new GZIPInputStream(Files.newInputStream(output));
+             InputStreamReader reader = new InputStreamReader(gzip, StandardCharsets.UTF_8)) {
+            StringBuilder builder = new StringBuilder();
+            char[] buffer = new char[1024];
+            int read;
+            while ((read = reader.read(buffer)) != -1) {
+                builder.append(buffer, 0, read);
+            }
+            json = builder.toString();
+        }
+        assertThat(json).contains("\"balance\":\"45.123\"");
+        assertThat(json).contains("\"amount\":\"45.123\"");
     }
 }
