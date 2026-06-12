@@ -2,6 +2,7 @@ package dev.invisiblespiders.havenvault.plugin.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -51,7 +52,6 @@ class ServerBankServiceTest {
 
     @Test
     void donateWithdrawsWalletAndIncreasesServerBank() throws Exception {
-        when(economy.has(PLAYER_ID, 25.00)).thenReturn(true);
         when(economy.withdraw(PLAYER_ID, 25.00)).thenReturn(true);
 
         VaultResult<ServerBankBalanceRecord> result = service.donate(
@@ -64,7 +64,6 @@ class ServerBankServiceTest {
         assertThat(result.value()).isPresent();
         assertThat(result.value().orElseThrow().balance()).isEqualByComparingTo(new BigDecimal("25.00"));
         verify(economy).isMoneyAvailable();
-        verify(economy).has(PLAYER_ID, 25.00);
         verify(economy).withdraw(PLAYER_ID, 25.00);
     }
 
@@ -84,7 +83,6 @@ class ServerBankServiceTest {
 
     @Test
     void donateUsesNormalizedAmountForWalletAndServerBank() {
-        when(economy.has(PLAYER_ID, 10.01)).thenReturn(true);
         when(economy.withdraw(PLAYER_ID, 10.01)).thenReturn(true);
 
         VaultResult<ServerBankBalanceRecord> result = service.donate(
@@ -97,13 +95,30 @@ class ServerBankServiceTest {
         assertThat(result.value()).isPresent();
         assertThat(result.value().orElseThrow().balance()).isEqualByComparingTo(new BigDecimal("10.01"));
         verify(economy).isMoneyAvailable();
-        verify(economy).has(PLAYER_ID, 10.01);
         verify(economy).withdraw(PLAYER_ID, 10.01);
     }
 
     @Test
+    void donateUsesWithdrawAsAuthoritativeWalletCheck() {
+        when(economy.withdraw(PLAYER_ID, 1.00)).thenReturn(true);
+
+        VaultResult<ServerBankBalanceRecord> result = service.donate(
+            PLAYER_ID,
+            "SpiderFriend",
+            new BigDecimal("1.00")
+        );
+
+        assertThat(result.succeeded()).isTrue();
+        assertThat(result.value()).isPresent();
+        assertThat(result.value().orElseThrow().balance()).isEqualByComparingTo(new BigDecimal("1.00"));
+        verify(economy).isMoneyAvailable();
+        verify(economy, never()).has(PLAYER_ID, 1.00);
+        verify(economy).withdraw(PLAYER_ID, 1.00);
+    }
+
+    @Test
     void donateRejectsInsufficientWalletBalance() {
-        when(economy.has(PLAYER_ID, 25.00)).thenReturn(false);
+        when(economy.withdraw(PLAYER_ID, 25.00)).thenReturn(false);
 
         VaultResult<ServerBankBalanceRecord> result = service.donate(
             PLAYER_ID,
@@ -114,8 +129,7 @@ class ServerBankServiceTest {
         assertThat(result.succeeded()).isFalse();
         assertThat(result.failure()).contains(VaultFailure.INSUFFICIENT_FUNDS);
         verify(economy).isMoneyAvailable();
-        verify(economy).has(PLAYER_ID, 25.00);
-        verifyNoMoreInteractions(economy);
+        verify(economy).withdraw(PLAYER_ID, 25.00);
     }
 
     @Test
@@ -124,7 +138,6 @@ class ServerBankServiceTest {
             new ServerBankRepository(new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("missing-schema.db"))),
             economy
         );
-        when(economy.has(PLAYER_ID, 25.00)).thenReturn(true);
         when(economy.withdraw(PLAYER_ID, 25.00)).thenReturn(true);
 
         VaultResult<ServerBankBalanceRecord> result = failing.donate(
@@ -135,7 +148,6 @@ class ServerBankServiceTest {
 
         assertThat(result.succeeded()).isFalse();
         verify(economy).isMoneyAvailable();
-        verify(economy).has(PLAYER_ID, 25.00);
         verify(economy).withdraw(PLAYER_ID, 25.00);
         verify(economy).deposit(PLAYER_ID, 25.00);
     }
@@ -146,7 +158,6 @@ class ServerBankServiceTest {
             new ServerBankRepository(new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("missing-schema.db"))),
             economy
         );
-        when(economy.has(PLAYER_ID, 25.00)).thenReturn(true);
         when(economy.withdraw(PLAYER_ID, 25.00)).thenReturn(true);
         when(economy.deposit(PLAYER_ID, 25.00)).thenReturn(false);
 
@@ -159,7 +170,6 @@ class ServerBankServiceTest {
         assertThat(result.succeeded()).isFalse();
         assertThat(result.message()).contains("Wallet compensation failed");
         verify(economy).isMoneyAvailable();
-        verify(economy).has(PLAYER_ID, 25.00);
         verify(economy).withdraw(PLAYER_ID, 25.00);
         verify(economy).deposit(PLAYER_ID, 25.00);
     }
@@ -170,7 +180,6 @@ class ServerBankServiceTest {
             new ServerBankRepository(new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("missing-schema.db"))),
             economy
         );
-        when(economy.has(PLAYER_ID, 25.00)).thenReturn(true);
         when(economy.withdraw(PLAYER_ID, 25.00)).thenReturn(true);
         when(economy.deposit(PLAYER_ID, 25.00)).thenThrow(new IllegalStateException("economy offline"));
 
@@ -184,7 +193,6 @@ class ServerBankServiceTest {
         assertThat(result.message()).contains("Wallet compensation failed");
         assertThat(result.message()).contains("economy offline");
         verify(economy).isMoneyAvailable();
-        verify(economy).has(PLAYER_ID, 25.00);
         verify(economy).withdraw(PLAYER_ID, 25.00);
         verify(economy).deposit(PLAYER_ID, 25.00);
     }
