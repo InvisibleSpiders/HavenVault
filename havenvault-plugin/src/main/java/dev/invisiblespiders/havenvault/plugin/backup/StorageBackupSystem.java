@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,9 @@ public final class StorageBackupSystem implements BackupSystem {
             row.put("playerId", slot.playerId().toString());
             row.put("slotIndex", slot.slotIndex());
             row.put("itemFingerprint", slot.itemFingerprint().orElse(null));
+            row.put("itemBlob", slot.itemBlob()
+                .map(blob -> Base64.getEncoder().encodeToString(blob))
+                .orElse(null));
             row.put("quantity", slot.quantity());
             row.put("capacity", capacityRow(slot.capacity()));
             rows.add(row);

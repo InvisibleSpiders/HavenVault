@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
@@ -74,6 +75,7 @@ class StorageBackupSystemTest {
         repository.setSlotCount(playerId, 2);
         repository.setSlotCapacity(playerId, 0, Capacity.limited(64));
         repository.setSlotCapacity(playerId, 1, Capacity.limited(64));
+        occupySlot(dataSource, playerId, 0, new byte[] {1, 2}, 64);
 
         StorageBackupSystem system = new StorageBackupSystem(repository);
         Path outputFile = tempDir.resolve("storage.json.gz");
@@ -85,6 +87,8 @@ class StorageBackupSystemTest {
         assertThat(content).contains(playerId.toString());
         assertThat(content).contains("slotIndex");
         assertThat(content).contains("capacity");
+        assertThat(content).contains("itemBlob");
+        assertThat(content).contains("\"itemBlob\":\"AQI");
     }
 
     @Test
@@ -101,5 +105,30 @@ class StorageBackupSystemTest {
             gzip.readAllBytes();
         }
         // no exception = valid gzip
+    }
+
+    private static void occupySlot(
+        DataSource dataSource,
+        UUID playerId,
+        int slotIndex,
+        byte[] itemBlob,
+        long quantity
+    ) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                 UPDATE havenvault_storage_slots
+                 SET item_fingerprint = ?,
+                     item_blob = ?,
+                     quantity = ?
+                 WHERE player_id = ?
+                   AND slot_index = ?
+                 """)) {
+            statement.setString(1, "fingerprint:" + slotIndex);
+            statement.setBytes(2, itemBlob);
+            statement.setLong(3, quantity);
+            statement.setString(4, playerId.toString());
+            statement.setInt(5, slotIndex);
+            statement.executeUpdate();
+        }
     }
 }

@@ -179,34 +179,42 @@ public final class ArmoryMenuListener implements Listener {
         return equipment;
     }
 
-    private static void removeEquipment(Player player) {
+    public static void removeEquipment(Player player) {
         PlayerInventory inv = player.getInventory();
         inv.setArmorContents(new ItemStack[4]);
-        inv.setItemInMainHand(new ItemStack(Material.AIR));
-        inv.setItemInOffHand(new ItemStack(Material.AIR));
+        inv.setItemInMainHand(null);
+        inv.setItemInOffHand(null);
     }
 
-    private static void returnEquipmentToInventory(Player player) {
+    public static void returnEquipmentToInventory(Player player) {
         PlayerInventory inv = player.getInventory();
         ItemStack[] armor = inv.getArmorContents().clone();
-        ItemStack main = inv.getItemInMainHand().clone();
-        ItemStack off = inv.getItemInOffHand().clone();
+        ItemStack main = cloneOrNull(inv.getItemInMainHand());
+        ItemStack off = cloneOrNull(inv.getItemInOffHand());
         inv.setArmorContents(new ItemStack[4]);
-        inv.setItemInMainHand(new ItemStack(Material.AIR));
-        inv.setItemInOffHand(new ItemStack(Material.AIR));
+        inv.setItemInMainHand(null);
+        inv.setItemInOffHand(null);
         for (ItemStack item : armor) returnItemToPlayer(player, item);
         returnItemToPlayer(player, main);
         returnItemToPlayer(player, off);
     }
 
+    private static ItemStack cloneOrNull(ItemStack item) {
+        return isEmpty(item) ? null : item.clone();
+    }
+
     private static void returnItemToPlayer(Player player, ItemStack item) {
-        if (item == null || item.getType().isAir()) return;
+        if (isEmpty(item)) return;
         Map<Integer, ItemStack> overflow = player.getInventory().addItem(item);
         overflow.values().forEach(drop ->
             player.getWorld().dropItemNaturally(player.getLocation(), drop));
     }
 
-    private static void applyEquipment(Player player, ItemStack[] equipment) {
+    private static boolean isEmpty(ItemStack item) {
+        return item == null || item.getType() == Material.AIR;
+    }
+
+    public static void applyEquipment(Player player, ItemStack[] equipment) {
         PlayerInventory inv = player.getInventory();
         ItemStack[] armor = new ItemStack[4];
         if (equipment.length > 0) armor[3] = equipment[0]; // HELMET

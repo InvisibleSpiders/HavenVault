@@ -153,7 +153,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         }
 
         getServer().getPluginManager().registerEvents(
-            new StorageMenuListener(storageService, () -> guiRef.get().storage), this);
+            new StorageMenuListener(storageService, () -> guiRef.get().storage, blacklistRef::get), this);
         getServer().getPluginManager().registerEvents(
             new BankLoginListener(bankService, messagesRef::get), this);
         getServer().getPluginManager().registerEvents(
@@ -264,7 +264,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
             new StorageBackupSystem(storageRepository),
             new BankBackupSystem(bankRepository),
             new ArmoryBackupSystem(armoryRepository),
-            new UpgradesBackupSystem()
+            new UpgradesBackupSystem(bankRepository)
         );
         return new BackupManager(systems, backupRoot, retainDays, Clock.systemDefaultZone());
     }

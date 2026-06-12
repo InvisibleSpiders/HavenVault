@@ -3,6 +3,7 @@ package dev.invisiblespiders.havenvault.plugin.menu;
 import dev.invisiblespiders.havenvault.api.model.StorageSlotView;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
 import java.util.List;
 import java.util.function.Supplier;
@@ -20,10 +21,16 @@ public final class StorageMenuListener implements Listener {
 
     private final HavenVaultStorageService storageService;
     private final Supplier<GuiSettings.StorageGui> gui;
+    private final Supplier<ItemBlacklist> blacklist;
 
-    public StorageMenuListener(HavenVaultStorageService storageService, Supplier<GuiSettings.StorageGui> gui) {
+    public StorageMenuListener(
+        HavenVaultStorageService storageService,
+        Supplier<GuiSettings.StorageGui> gui,
+        Supplier<ItemBlacklist> blacklist
+    ) {
         this.storageService = storageService;
         this.gui = gui;
+        this.blacklist = blacklist;
     }
 
     @EventHandler
@@ -114,6 +121,10 @@ public final class StorageMenuListener implements Listener {
         }
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || clicked.getType().isAir()) return;
+        if (blacklist.get().isBlacklisted(clicked.getType())) {
+            player.sendMessage("§cThat item cannot be stored.");
+            return;
+        }
 
         List<StorageSlotView> slots = storageService.slots(player.getUniqueId());
         String fingerprint = ItemIdentity.fingerprint(clicked);
@@ -134,6 +145,10 @@ public final class StorageMenuListener implements Listener {
     }
 
     private void tryCursorDeposit(Player player, StorageMenuHolder menuHolder, int slotIndex, ItemStack cursor) {
+        if (blacklist.get().isBlacklisted(cursor.getType())) {
+            player.sendMessage("§cThat item cannot be stored.");
+            return;
+        }
         VaultResult<Long> result = storageService.deposit(player.getUniqueId(), slotIndex, cursor);
         if (result.succeeded()) {
             long deposited = result.value().orElse(0L);
@@ -154,6 +169,10 @@ public final class StorageMenuListener implements Listener {
     }
 
     private void tryDeposit(Player player, StorageMenuHolder menuHolder, int slotIndex, ItemStack item) {
+        if (blacklist.get().isBlacklisted(item.getType())) {
+            player.sendMessage("§cThat item cannot be stored.");
+            return;
+        }
         VaultResult<Long> result = storageService.deposit(player.getUniqueId(), slotIndex, item);
         if (result.succeeded()) {
             long deposited = result.value().orElse(0L);
