@@ -38,11 +38,12 @@ public final class ServerBankService {
         Objects.requireNonNull(playerName, "playerName");
         Objects.requireNonNull(amount, "amount");
         if (economy == null || !economy.isMoneyAvailable()) return economyFailure();
-        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+        BigDecimal normalizedAmount = amount.setScale(2, RoundingMode.HALF_UP);
+        if (normalizedAmount.compareTo(BigDecimal.ZERO) <= 0) {
             return VaultResult.failure(VaultFailure.STORAGE_ERROR, "Amount must be positive.");
         }
 
-        double walletAmount = amount.setScale(2, RoundingMode.HALF_UP).doubleValue();
+        double walletAmount = normalizedAmount.doubleValue();
         if (!economy.has(playerId, walletAmount)) {
             return insufficientWalletBalance();
         }
@@ -52,10 +53,9 @@ public final class ServerBankService {
                 return insufficientWalletBalance();
             }
             try {
-                return VaultResult.success(repository.recordDonation(playerId, playerName, amount, "donation"));
+                return VaultResult.success(repository.recordDonation(playerId, playerName, normalizedAmount, "donation"));
             } catch (SQLException | RuntimeException e) {
-                economy.deposit(playerId, walletAmount);
-                return serverBankError(e);
+                return compensateWallet(playerId, walletAmount, e);
             }
         } catch (RuntimeException e) {
             return serverBankError(e);
@@ -90,6 +90,31 @@ public final class ServerBankService {
 
     private static VaultResult<ServerBankBalanceRecord> insufficientWalletBalance() {
         return VaultResult.failure(VaultFailure.INSUFFICIENT_FUNDS, "Insufficient wallet balance.");
+    }
+
+    private VaultResult<ServerBankBalanceRecord> compensateWallet(
+        UUID playerId,
+        double walletAmount,
+        Exception repositoryFailure
+    ) {
+        try {
+            if (economy.deposit(playerId, walletAmount)) {
+                return serverBankError(repositoryFailure);
+            }
+            return VaultResult.failure(
+                VaultFailure.STORAGE_ERROR,
+                repositoryFailure.getMessage() + " Wallet compensation failed; staff must reconcile."
+            );
+        } catch (RuntimeException compensationFailure) {
+            repositoryFailure.addSuppressed(compensationFailure);
+            return VaultResult.failure(
+                VaultFailure.STORAGE_ERROR,
+                repositoryFailure.getMessage()
+                    + " Wallet compensation failed: "
+                    + compensationFailure.getMessage()
+                    + "; staff must reconcile."
+            );
+        }
     }
 
     private static <T> VaultResult<T> serverBankError(Exception e) {

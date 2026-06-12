@@ -69,6 +69,39 @@ class ServerBankServiceTest {
     }
 
     @Test
+    void donateRejectsAmountThatNormalizesToZero() {
+        VaultResult<ServerBankBalanceRecord> result = service.donate(
+            PLAYER_ID,
+            "SpiderFriend",
+            new BigDecimal("0.004")
+        );
+
+        assertThat(result.succeeded()).isFalse();
+        assertThat(result.message()).contains("Amount must be positive");
+        verify(economy).isMoneyAvailable();
+        verifyNoMoreInteractions(economy);
+    }
+
+    @Test
+    void donateUsesNormalizedAmountForWalletAndServerBank() {
+        when(economy.has(PLAYER_ID, 10.01)).thenReturn(true);
+        when(economy.withdraw(PLAYER_ID, 10.01)).thenReturn(true);
+
+        VaultResult<ServerBankBalanceRecord> result = service.donate(
+            PLAYER_ID,
+            "SpiderFriend",
+            new BigDecimal("10.005")
+        );
+
+        assertThat(result.succeeded()).isTrue();
+        assertThat(result.value()).isPresent();
+        assertThat(result.value().orElseThrow().balance()).isEqualByComparingTo(new BigDecimal("10.01"));
+        verify(economy).isMoneyAvailable();
+        verify(economy).has(PLAYER_ID, 10.01);
+        verify(economy).withdraw(PLAYER_ID, 10.01);
+    }
+
+    @Test
     void donateRejectsInsufficientWalletBalance() {
         when(economy.has(PLAYER_ID, 25.00)).thenReturn(false);
 
@@ -101,6 +134,55 @@ class ServerBankServiceTest {
         );
 
         assertThat(result.succeeded()).isFalse();
+        verify(economy).isMoneyAvailable();
+        verify(economy).has(PLAYER_ID, 25.00);
+        verify(economy).withdraw(PLAYER_ID, 25.00);
+        verify(economy).deposit(PLAYER_ID, 25.00);
+    }
+
+    @Test
+    void donateReportsWhenRepositoryFailsAndWalletCompensationFails() throws Exception {
+        ServerBankService failing = new ServerBankService(
+            new ServerBankRepository(new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("missing-schema.db"))),
+            economy
+        );
+        when(economy.has(PLAYER_ID, 25.00)).thenReturn(true);
+        when(economy.withdraw(PLAYER_ID, 25.00)).thenReturn(true);
+        when(economy.deposit(PLAYER_ID, 25.00)).thenReturn(false);
+
+        VaultResult<ServerBankBalanceRecord> result = failing.donate(
+            PLAYER_ID,
+            "SpiderFriend",
+            new BigDecimal("25.00")
+        );
+
+        assertThat(result.succeeded()).isFalse();
+        assertThat(result.message()).contains("Wallet compensation failed");
+        verify(economy).isMoneyAvailable();
+        verify(economy).has(PLAYER_ID, 25.00);
+        verify(economy).withdraw(PLAYER_ID, 25.00);
+        verify(economy).deposit(PLAYER_ID, 25.00);
+    }
+
+    @Test
+    void donateReportsWhenRepositoryFailsAndWalletCompensationThrows() throws Exception {
+        ServerBankService failing = new ServerBankService(
+            new ServerBankRepository(new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("missing-schema.db"))),
+            economy
+        );
+        when(economy.has(PLAYER_ID, 25.00)).thenReturn(true);
+        when(economy.withdraw(PLAYER_ID, 25.00)).thenReturn(true);
+        when(economy.deposit(PLAYER_ID, 25.00)).thenThrow(new IllegalStateException("economy offline"));
+
+        VaultResult<ServerBankBalanceRecord> result = failing.donate(
+            PLAYER_ID,
+            "SpiderFriend",
+            new BigDecimal("25.00")
+        );
+
+        assertThat(result.succeeded()).isFalse();
+        assertThat(result.message()).contains("Wallet compensation failed");
+        assertThat(result.message()).contains("economy offline");
         verify(economy).isMoneyAvailable();
         verify(economy).has(PLAYER_ID, 25.00);
         verify(economy).withdraw(PLAYER_ID, 25.00);
