@@ -29,6 +29,12 @@ bank:
     # Currency ID used for bank deposit/withdraw with ExcellentEconomy.
     # Has no effect when using VaultUnlocked (single-currency).
     currency-id: vault
+  money-format:
+    # true = use the economy provider's formatter, such as ExcellentEconomy's "$0.00".
+    # false = always use fallback-pattern below for HavenVault money placeholders.
+    use-economy-format: true
+    # Used if the economy formatter is unavailable, blank, throws, or use-economy-format is false.
+    fallback-pattern: "$#,##0.00"
   missed-day-penalty-multiplier: 2
   max-offline-accrual-days: 7
   rates:

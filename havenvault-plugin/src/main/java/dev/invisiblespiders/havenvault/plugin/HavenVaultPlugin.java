@@ -17,6 +17,7 @@ import dev.invisiblespiders.havenvault.plugin.backup.UpgradesBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestConfig;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestEngine;
 import dev.invisiblespiders.havenvault.plugin.bank.BankLoginListener;
+import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
 import dev.invisiblespiders.havenvault.plugin.command.ArmoryCommand;
@@ -128,6 +129,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         YamlConfiguration guiConfig = YamlConfiguration.loadConfiguration(
             getDataFolder().toPath().resolve("gui.yml").toFile());
         TextFormatter textFormatter = new TextFormatter();
+        MoneyFormatter moneyFormatter = MoneyFormatter.from(getConfig(), economyService);
         Messages messagesService = new Messages(messagesRef::get, textFormatter);
         GuiSettings gui = GuiSettings.from(guiConfig, textFormatter);
 
@@ -159,7 +161,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(
             new StorageMenuListener(storageService, () -> guiRef.get().storage, blacklistRef::get, messagesService), this);
         getServer().getPluginManager().registerEvents(
-            new BankLoginListener(bankService, messagesService), this);
+            new BankLoginListener(bankService, moneyFormatter, messagesService), this);
         getServer().getPluginManager().registerEvents(
             new ArmoryMenuListener(armoryService, validatorRef::get, () -> guiRef.get().armory, messagesService), this);
 
@@ -176,13 +178,13 @@ public final class HavenVaultPlugin extends JavaPlugin {
         Objects.requireNonNull(getCommand("deposit"), "deposit command not in plugin.yml")
             .setExecutor(new DepositCommand(storageService, blacklistRef::get, messagesService));
 
-        BankCommand bankCommand = new BankCommand(bankService, storageService, economyService,
+        BankCommand bankCommand = new BankCommand(bankService, storageService, economyService, moneyFormatter,
             upgradeRegistryRef::get, () -> guiRef.get().bankDialog, messagesService);
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
 
-        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService,
+        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService, moneyFormatter,
             upgradeRegistryRef::get, () -> guiRef.get().bankDialog, messagesService);
         Objects.requireNonNull(getCommand("upgrades"), "upgrades command not in plugin.yml")
             .setExecutor(upgradesCommand);
