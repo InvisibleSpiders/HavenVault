@@ -12,6 +12,8 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.dialog.VaultNavDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
+import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -34,11 +36,36 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     private final BackupManager backupManager;
     private final HavenVaultStorageService storageService;
     private final HavenVaultBankService bankService;
+    private final ServerBankService serverBankService;
     private final HavenVaultArmoryService armoryService;
     private final Supplier<UpgradeRegistry> upgradeRegistry;
     private final Supplier<GuiSettings.VaultDialogSettings> vaultDialogSettings;
     private final Function<String, Optional<UUID>> playerResolver;
     private final Messages messages;
+
+    public VaultCommand(
+        JavaPlugin plugin,
+        BackupManager backupManager,
+        HavenVaultStorageService storageService,
+        HavenVaultBankService bankService,
+        ServerBankService serverBankService,
+        HavenVaultArmoryService armoryService,
+        Supplier<UpgradeRegistry> upgradeRegistry,
+        Supplier<GuiSettings.VaultDialogSettings> vaultDialogSettings,
+        Function<String, Optional<UUID>> playerResolver,
+        Messages messages
+    ) {
+        this.plugin = plugin;
+        this.backupManager = backupManager;
+        this.storageService = storageService;
+        this.bankService = bankService;
+        this.serverBankService = serverBankService;
+        this.armoryService = armoryService;
+        this.upgradeRegistry = upgradeRegistry;
+        this.vaultDialogSettings = vaultDialogSettings;
+        this.playerResolver = playerResolver;
+        this.messages = messages;
+    }
 
     public VaultCommand(
         JavaPlugin plugin,
@@ -51,15 +78,18 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         Function<String, Optional<UUID>> playerResolver,
         Messages messages
     ) {
-        this.plugin = plugin;
-        this.backupManager = backupManager;
-        this.storageService = storageService;
-        this.bankService = bankService;
-        this.armoryService = armoryService;
-        this.upgradeRegistry = upgradeRegistry;
-        this.vaultDialogSettings = vaultDialogSettings;
-        this.playerResolver = playerResolver;
-        this.messages = messages;
+        this(
+            plugin,
+            backupManager,
+            storageService,
+            bankService,
+            null,
+            armoryService,
+            upgradeRegistry,
+            vaultDialogSettings,
+            playerResolver,
+            messages
+        );
     }
 
     @Override
@@ -71,21 +101,22 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             VaultNavDialog.show(player, vaultDialogSettings.get());
             return true;
         }
-        messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|armory|backup> ...");
+        messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|serverbank|armory|backup> ...");
         return true;
     }
 
     private boolean handleAdmin(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|armory|backup> ...");
+            messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|serverbank|armory|backup> ...");
             return true;
         }
         switch (args[1].toLowerCase()) {
             case "storage" -> handleAdminStorage(sender, args);
             case "bank"    -> handleAdminBank(sender, args);
+            case "serverbank" -> handleAdminServerBank(sender, args);
             case "armory"  -> handleAdminArmory(sender, args);
             case "backup"  -> handleAdminBackup(sender, args);
-            default        -> messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|armory|backup> ...");
+            default        -> messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|serverbank|armory|backup> ...");
         }
         return true;
     }
@@ -299,6 +330,82 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleAdminServerBank(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("havenvault.admin.serverbank")) {
+            messages.send(sender, "admin.server-bank.no-permission",
+                "You do not have permission to administer the server bank.");
+            return;
+        }
+        if (serverBankService == null) {
+            messages.send(sender, "admin.failed", "Failed: {reason}",
+                Map.of("reason", "Server bank service is unavailable."));
+            return;
+        }
+        if (args.length < 3) {
+            messages.send(sender, "admin.server-bank.usage",
+                "Usage: /vault admin serverbank <balance|add|remove> ...");
+            return;
+        }
+        switch (args[2].toLowerCase()) {
+            case "balance" -> handleAdminServerBankBalance(sender);
+            case "add" -> handleAdminServerBankAdjustment(sender, args, false);
+            case "remove" -> handleAdminServerBankAdjustment(sender, args, true);
+            default -> messages.send(sender, "admin.server-bank.usage",
+                "Usage: /vault admin serverbank <balance|add|remove> ...");
+        }
+    }
+
+    private void handleAdminServerBankBalance(CommandSender sender) {
+        VaultResult<ServerBankBalanceRecord> result = serverBankService.balance();
+        if (result.succeeded()) {
+            result.value().ifPresent(balance -> messages.send(
+                sender,
+                "admin.server-bank.balance",
+                "Server bank balance: {balance}",
+                Map.of("balance", balance.balance().toPlainString())
+            ));
+        } else {
+            sendFailed(sender, result);
+        }
+    }
+
+    private void handleAdminServerBankAdjustment(CommandSender sender, String[] args, boolean remove) {
+        if (args.length < 5) {
+            messages.send(
+                sender,
+                remove ? "admin.server-bank.remove-usage" : "admin.server-bank.add-usage",
+                remove
+                    ? "Usage: /vault admin serverbank remove <amount> <reason>"
+                    : "Usage: /vault admin serverbank add <amount> <reason>"
+            );
+            return;
+        }
+        Optional<BigDecimal> amount = ServerBankCommand.parsePositiveAmount(args[3]);
+        if (amount.isEmpty()) {
+            messages.send(sender, "admin.amount-greater-than-zero", "Amount must be greater than 0.");
+            return;
+        }
+        BigDecimal adjustment = remove ? amount.get().negate() : amount.get();
+        VaultResult<ServerBankBalanceRecord> result = serverBankService.adjust(
+            adjustment,
+            sender.getName(),
+            ServerBankCommand.joinReason(args, 4)
+        );
+        if (result.succeeded()) {
+            result.value().ifPresent(balance -> messages.send(
+                sender,
+                "admin.server-bank.adjusted",
+                "Server bank adjusted by {amount}. Balance: {balance}",
+                Map.of(
+                    "amount", adjustment.toPlainString(),
+                    "balance", balance.balance().toPlainString()
+                )
+            ));
+        } else {
+            sendFailed(sender, result);
+        }
+    }
+
     private void handleAdminArmory(CommandSender sender, String[] args) {
         if (!sender.hasPermission("havenvault.admin.armory")) {
             messages.send(sender, "admin.armory.no-permission", "You do not have permission to administer the armory.");
@@ -449,11 +556,12 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1) return filterPrefix(List.of("admin"), args[0]);
         if (!args[0].equalsIgnoreCase("admin")) return List.of();
-        if (args.length == 2) return filterPrefix(List.of("storage", "bank", "armory", "backup"), args[1]);
+        if (args.length == 2) return filterPrefix(List.of("storage", "bank", "serverbank", "armory", "backup"), args[1]);
         return switch (args[1].toLowerCase()) {
             case "backup"  -> completeBackup(args);
             case "storage" -> completeStorage(sender, args);
             case "bank"    -> completeBank(sender, args);
+            case "serverbank" -> completeServerBank(sender, args);
             case "armory"  -> completeArmory(sender, args);
             default        -> List.of();
         };
@@ -480,6 +588,12 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
                 .filter(id -> id.startsWith(args[4].toLowerCase()))
                 .toList();
         }
+        return List.of();
+    }
+
+    private List<String> completeServerBank(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("havenvault.admin.serverbank")) return List.of();
+        if (args.length == 3) return filterPrefix(List.of("balance", "add", "remove"), args[2]);
         return List.of();
     }
 

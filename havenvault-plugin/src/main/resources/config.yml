@@ -39,6 +39,9 @@ bank:
     max-balance: "1000000.00"
     daily-interest: "5000.00"
 
+server-bank:
+  enabled: true
+
 upgrades:
   bank-cap-1:
     display-name: "Bank Cap I"

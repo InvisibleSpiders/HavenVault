@@ -42,6 +42,12 @@ commands:
     description: Deposits eligible inventory items into virtual storage.
     usage: /deposit
     permission: havenvault.storage
+  serverbank:
+    description: View or donate to the HavenVault server bank.
+    usage: /serverbank [balance|deposit] [amount]
+    aliases:
+      - sbank
+    permission: havenvault.serverbank
 permissions:
   havenvault.use:
     description: Allows use of the primary HavenVault command surface.
@@ -52,6 +58,9 @@ permissions:
   havenvault.bank:
     description: Allows use of the player bank.
     default: true
+  havenvault.serverbank:
+    description: Allows server bank access.
+    default: true
   havenvault.armory:
     description: Allows use of armory gear sets.
     default: true
@@ -60,6 +69,9 @@ permissions:
     default: op
   havenvault.admin.bank:
     description: Allows administration of player bank systems.
+    default: op
+  havenvault.admin.serverbank:
+    description: Allows server bank administration.
     default: op
   havenvault.admin.armory:
     description: Allows administration of armory gear sets.
@@ -93,6 +105,7 @@ permissions:
     children:
       havenvault.admin.storage: true
       havenvault.admin.bank: true
+      havenvault.admin.serverbank: true
       havenvault.admin.armory: true
       havenvault.admin.backup: true
       havenvault.armory.rename: true
