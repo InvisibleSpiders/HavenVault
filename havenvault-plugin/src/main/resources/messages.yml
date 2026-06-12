@@ -37,6 +37,10 @@ server-bank:
   deposit-success: "&aDonated &f{amount}&a to the server bank. Balance: &f{balance}"
   deposit-failed: "&cServer-bank deposit failed: {reason}"
   insufficient-wallet: "&cInsufficient wallet balance."
+  insufficient-bank: "&cInsufficient bank balance."
+  bank-transfer-success: "&aMoved &f{amount}&a from your bank to the server bank. Server balance: &f{balance}"
+  milestone-reached: "&6[Server Bank] &eReached &f{milestone}&e at &f{balance}&e. Everyone earns &f{bonus_rate}&e bonus daily interest."
+  milestone-lost: "&6[Server Bank] &eDropped below &f{previous_milestone}&e. Bonus daily interest is now &f{bonus_rate}&e."
 
 storage:
   blacklisted: "&cThat item cannot be placed in virtual storage."

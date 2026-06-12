@@ -3,7 +3,8 @@
 # Placeholders:
 #   storage: {page}, {total_pages}, {slot_index}, {quantity}, {capacity}, {item_name}
 #   armory:  {slot_count}, {set_name}, {set_index}
-#   bank dialog: {wallet}, {balance}, {cap}, {rate}, {streak}
+#   bank dialog: {wallet}, {balance}, {cap}, {rate}, {streak}, {server_bank}, {bonus_rate}
+#   server-bank dialog: {bank_balance}, {server_bank}, {bonus_rate}, {next_milestone}, {remaining}
 #   upgrade confirm: {upgrade}, {description}, {requirements}
 #   bank money: add _raw for unformatted values, such as {wallet_raw} or {balance_raw}
 # PlaceholderAPI:
@@ -119,9 +120,12 @@ gui:
       wallet-line: "Wallet: {wallet}"
       balance-line: "Bank: {balance} / {cap}"
       interest-line: "Interest: {rate}% daily  |  Streak: {streak} days"
+      server-bank-line: "Server Bank: {server_bank}"
+      bonus-interest-line: "Server bonus: {bonus_rate}"
       deposit-label: "Deposit"
       withdraw-label: "Withdraw"
       upgrades-label: "Upgrades"
+      server-bank-label: "Server Bank"
       close-label: "Close"
       back-label: "<- Back"
       confirm-label: "Confirm"
@@ -147,3 +151,19 @@ gui:
         - "{requirements}"
       upgrades-confirm-button: "&aConfirm Purchase"
       upgrades-cancel-button: "&cCancel"
+
+    server-bank:
+      title: "Server Bank"
+      bank-balance-line: "Your bank: {bank_balance}"
+      server-balance-line: "Server bank: {server_bank}"
+      next-milestone-line: "Next goal: {next_milestone} ({remaining} remaining)"
+      max-milestone-line: "All server-bank milestones reached."
+      bonus-interest-line: "Active bonus interest: {bonus_rate}"
+      deposit-10-label: "10%"
+      deposit-25-label: "25%"
+      deposit-50-label: "50%"
+      deposit-all-label: "All"
+      top-up-label: "Top Up Goal"
+      custom-amount-label: "Custom Amount"
+      confirm-label: "Confirm"
+      back-label: "<- Bank"

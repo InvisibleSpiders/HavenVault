@@ -40,6 +40,7 @@ import dev.invisiblespiders.havenvault.plugin.service.ArmoryServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestones;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.suite.VaultSuiteEntry;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
@@ -115,7 +116,9 @@ public final class HavenVaultPlugin extends JavaPlugin {
             new BankInterestEngine(bankConfig, Clock.system(bankConfig.zoneId()));
         BankServiceImpl bankService =
             new BankServiceImpl(bankRepository, economyService, interestEngine);
-        ServerBankService serverBankService = new ServerBankService(serverBankRepository, economyService);
+        ServerBankMilestones serverBankMilestones = ServerBankMilestones.from(getConfig(), getLogger());
+        ServerBankService serverBankService =
+            new ServerBankService(serverBankRepository, bankRepository, economyService, serverBankMilestones);
 
         UpgradeRegistry upgradeRegistry = UpgradeRegistry.from(getConfig(), getLogger());
         boolean serverBankEnabled = getConfig().getBoolean("server-bank.enabled", true);
@@ -169,7 +172,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(
             new StorageMenuListener(storageService, () -> guiRef.get().storage, blacklistRef::get, messagesService), this);
         getServer().getPluginManager().registerEvents(
-            new BankLoginListener(bankService, moneyFormatter, messagesService), this);
+            new BankLoginListener(bankService, serverBankService, moneyFormatter, messagesService), this);
         getServer().getPluginManager().registerEvents(
             new ArmoryMenuListener(armoryService, validatorRef::get, () -> guiRef.get().armory, messagesService), this);
 
@@ -177,7 +180,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
             createBackupManager(storageRepository, bankRepository, serverBankRepository, armoryRepository);
         VaultCommand vaultCommand = new VaultCommand(
             this, backupManager, storageService, bankService,
-            serverBankEnabled ? serverBankService : null, armoryService, upgradeRegistryRef::get,
+            serverBankEnabled ? serverBankService : null, armoryService, moneyFormatter, upgradeRegistryRef::get,
             () -> guiRef.get().vaultDialog, this::resolvePlayer, messagesService);
 
         Objects.requireNonNull(getCommand("hvault"), "hvault command not in plugin.yml")
@@ -189,13 +192,25 @@ public final class HavenVaultPlugin extends JavaPlugin {
             .setExecutor(new DepositCommand(storageService, blacklistRef::get, messagesService));
 
         BankCommand bankCommand = new BankCommand(bankService, storageService, economyService, moneyFormatter,
-            upgradeRegistryRef::get, () -> guiRef.get().bankDialog, messagesService);
+            upgradeRegistryRef::get, serverBankEnabled ? serverBankService : null,
+            () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog, messagesService);
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
 
         if (serverBankEnabled) {
-            ServerBankCommand serverBankCommand = new ServerBankCommand(serverBankService, messagesService);
+            ServerBankCommand serverBankCommand =
+                new ServerBankCommand(
+                    serverBankService,
+                    bankService,
+                    storageService,
+                    economyService,
+                    moneyFormatter,
+                    upgradeRegistryRef::get,
+                    () -> guiRef.get().bankDialog,
+                    () -> guiRef.get().serverBankDialog,
+                    messagesService
+                );
             Objects.requireNonNull(getCommand("serverbank"), "serverbank command not in plugin.yml")
                 .setExecutor(serverBankCommand);
             Objects.requireNonNull(getCommand("serverbank")).setTabCompleter(serverBankCommand);

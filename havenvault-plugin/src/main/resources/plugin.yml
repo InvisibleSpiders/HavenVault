@@ -62,6 +62,9 @@ permissions:
   havenvault.serverbank:
     description: Allows server bank access.
     default: true
+  havenvault.serverbank.exempt.interest:
+    description: Exempts a player from server bank milestone interest bonuses.
+    default: false
   havenvault.armory:
     description: Allows use of armory gear sets.
     default: true

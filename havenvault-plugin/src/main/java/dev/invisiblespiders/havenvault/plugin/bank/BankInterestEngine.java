@@ -32,7 +32,12 @@ public final class BankInterestEngine {
      * if the account has already been accrued today or there is nothing to accrue.
      */
     public AccrualResult compute(BankAccountRecord account) {
+        return compute(account, BigDecimal.ZERO);
+    }
+
+    public AccrualResult compute(BankAccountRecord account, BigDecimal additionalRate) {
         Objects.requireNonNull(account, "account");
+        Objects.requireNonNull(additionalRate, "additionalRate");
         LocalDate today = LocalDate.now(clock.withZone(config.zoneId()));
 
         if (account.lastAccrualDate().map(d -> !d.isBefore(today)).orElse(false)) {
@@ -51,7 +56,9 @@ public final class BankInterestEngine {
         BigDecimal maxModifier = config.maxRate().subtract(config.baseRate());
         newRateModifier = newRateModifier.min(maxModifier).max(BigDecimal.ZERO);
 
-        BigDecimal effectiveRate = config.baseRate().add(newRateModifier);
+        BigDecimal effectiveRate = config.baseRate()
+            .add(newRateModifier)
+            .add(additionalRate.max(BigDecimal.ZERO));
         BigDecimal interest = account.balance()
             .multiply(effectiveRate)
             .setScale(2, RoundingMode.HALF_UP);

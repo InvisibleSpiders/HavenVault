@@ -34,6 +34,10 @@ public final class Messages {
         return formatter.component(player, template(path, fallback), vars);
     }
 
+    public Component component(String path, String fallback, Map<String, String> vars) {
+        return formatter.component(null, template(path, fallback), vars);
+    }
+
     public void send(CommandSender recipient, String path, String fallback) {
         send(recipient, path, fallback, Map.of());
     }

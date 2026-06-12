@@ -1,0 +1,245 @@
+package dev.invisiblespiders.havenvault.plugin.dialog;
+
+import dev.invisiblespiders.haven.api.service.HavenEconomyService;
+import dev.invisiblespiders.havenvault.api.model.BankAccountView;
+import dev.invisiblespiders.havenvault.api.model.VaultFailure;
+import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankAnnouncements;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankLedgerResult;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestoneSnapshot;
+import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.entity.Player;
+
+public final class ServerBankDialog {
+
+    private static final String AMOUNT_KEY = "amount";
+
+    private ServerBankDialog() {}
+
+    public static void show(
+        Player player,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        ServerBankService serverBankService,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        GuiSettings.BankDialogSettings bankSettings,
+        GuiSettings.ServerBankDialogSettings settings,
+        Messages messages
+    ) {
+        BankAccountView account = bankService.account(player.getUniqueId());
+        VaultResult<ServerBankBalanceRecord> serverBalanceResult = serverBankService.balance();
+        if (!serverBalanceResult.succeeded()) {
+            messages.sendComponent(player, "server-bank.failed", "&cServer bank failed: {reason}",
+                Map.of("reason", serverBalanceResult.message()));
+            return;
+        }
+
+        BigDecimal bankBalance = account.balance();
+        BigDecimal serverBalance = serverBalanceResult.value().orElseThrow().balance();
+        ServerBankMilestoneSnapshot snapshot = serverBankService.milestoneSnapshot();
+        Map<String, String> vars = vars(moneyFormatter, bankBalance, serverBalance, snapshot);
+
+        List<DialogBody> body = new ArrayList<>();
+        body.add(DialogBody.plainMessage(settings.component(player, settings.bankBalanceLine, vars)));
+        body.add(DialogBody.plainMessage(settings.component(player, settings.serverBalanceLine, vars)));
+        body.add(DialogBody.plainMessage(settings.component(player, settings.bonusInterestLine, vars)));
+        body.add(DialogBody.plainMessage(settings.component(
+            player,
+            snapshot.next().isPresent() ? settings.nextMilestoneLine : settings.maxMilestoneLine,
+            vars
+        )));
+
+        ClickCallback.Options opts = BankDialog.oneTimeOpts();
+        ClickCallback.Options unlimitedOpts = ClickCallback.Options.builder()
+            .uses(ClickCallback.UNLIMITED_USES)
+            .lifetime(Duration.ofMinutes(10))
+            .build();
+
+        List<ActionButton> buttons = new ArrayList<>();
+        buttons.add(presetBtn(player, settings.deposit10Label, pct(bankBalance, 10), bankService, storageService,
+            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, messages, opts));
+        buttons.add(presetBtn(player, settings.deposit25Label, pct(bankBalance, 25), bankService, storageService,
+            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, messages, opts));
+        buttons.add(presetBtn(player, settings.deposit50Label, pct(bankBalance, 50), bankService, storageService,
+            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, messages, opts));
+        buttons.add(presetBtn(player, settings.depositAllLabel, bankBalance, bankService, storageService,
+            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, messages, opts));
+        topUpAmount(bankBalance, snapshot.remainingToNext()).ifPresent(amount ->
+            buttons.add(presetBtn(player, settings.topUpLabel, amount, bankService, storageService,
+                economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, messages, opts)));
+
+        ActionButton confirmBtn = ActionButton.builder(settings.component(player, settings.confirmLabel, Map.of())
+                .color(NamedTextColor.GREEN))
+            .action(DialogAction.customClick((view, audience) -> {
+                if (!(audience instanceof Player p)) return;
+                BigDecimal amount = BankDepositDialog.parseAmount(p, view.getText(AMOUNT_KEY), messages);
+                if (amount == null) {
+                    ServerBankDialog.show(p, bankService, storageService, economy, serverBankService, moneyFormatter,
+                        upgradeRegistry, bankSettings, settings, messages);
+                    return;
+                }
+                donate(p, amount, bankService, storageService, economy, serverBankService, moneyFormatter,
+                    upgradeRegistry, bankSettings, settings, messages);
+            }, unlimitedOpts))
+            .build();
+        buttons.add(confirmBtn);
+
+        ActionButton backBtn = ActionButton.builder(settings.component(player, settings.backLabel, Map.of()))
+            .action(DialogAction.customClick((view, audience) -> {
+                if (!(audience instanceof Player p)) return;
+                BankDialog.show(p, bankService, storageService, economy, moneyFormatter,
+                    upgradeRegistry, serverBankService, bankSettings, settings, messages);
+            }, opts))
+            .build();
+
+        Dialog dialog = Dialog.create(factory ->
+            factory.empty()
+                .base(DialogBase.builder(settings.component(player, settings.title, Map.of()))
+                    .body(body)
+                    .inputs(List.of(
+                        DialogInput.text(AMOUNT_KEY, settings.component(player, settings.customAmountLabel, Map.of()))
+                            .maxLength(20)
+                            .build()
+                    ))
+                    .afterAction(DialogBase.DialogAfterAction.CLOSE)
+                    .build())
+                .type(DialogType.multiAction(buttons, backBtn, 2))
+        );
+
+        player.showDialog(dialog);
+    }
+
+    static Optional<BigDecimal> topUpAmount(BigDecimal bankBalance, Optional<BigDecimal> remainingToNext) {
+        if (remainingToNext.isEmpty()) return Optional.empty();
+        BigDecimal remaining = remainingToNext.orElseThrow();
+        if (remaining.compareTo(BigDecimal.ZERO) <= 0) return Optional.empty();
+        if (bankBalance.compareTo(remaining) < 0) return Optional.empty();
+        return Optional.of(remaining);
+    }
+
+    private static ActionButton presetBtn(
+        Player player,
+        String label,
+        BigDecimal amount,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        ServerBankService serverBankService,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        GuiSettings.BankDialogSettings bankSettings,
+        GuiSettings.ServerBankDialogSettings settings,
+        Messages messages,
+        ClickCallback.Options opts
+    ) {
+        return ActionButton.builder(settings.component(player, label, Map.of()).color(NamedTextColor.GREEN))
+            .action(DialogAction.customClick((view, audience) -> {
+                if (!(audience instanceof Player p)) return;
+                donate(p, amount, bankService, storageService, economy, serverBankService, moneyFormatter,
+                    upgradeRegistry, bankSettings, settings, messages);
+            }, opts))
+            .build();
+    }
+
+    private static void donate(
+        Player player,
+        BigDecimal amount,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        ServerBankService serverBankService,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        GuiSettings.BankDialogSettings bankSettings,
+        GuiSettings.ServerBankDialogSettings settings,
+        Messages messages
+    ) {
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            messages.sendComponent(player, "bank.deposit-nothing", "&cNothing to deposit.");
+            return;
+        }
+        VaultResult<ServerBankLedgerResult> result =
+            serverBankService.donateFromBank(player.getUniqueId(), player.getName(), amount);
+        if (result.succeeded()) {
+            result.value().ifPresent(ledger -> {
+                Map<String, String> messageVars = new HashMap<>();
+                moneyFormatter.putVars(messageVars, "amount", amount);
+                moneyFormatter.putVars(messageVars, "balance", ledger.balance().balance());
+                messages.sendComponent(player, "server-bank.bank-transfer-success",
+                    "&aMoved &f{amount}&a from your bank to the server bank. Server balance: &f{balance}",
+                    messageVars);
+                ServerBankAnnouncements.announce(player.getServer(), messages, moneyFormatter, ledger.milestoneChange());
+            });
+        } else if (result.failure().filter(failure -> failure == VaultFailure.INSUFFICIENT_FUNDS).isPresent()) {
+            messages.sendComponent(player, "server-bank.insufficient-bank", "&cInsufficient bank balance.");
+        } else {
+            messages.sendComponent(player, "server-bank.deposit-failed", "&cServer-bank deposit failed: {reason}",
+                Map.of("reason", result.message()));
+        }
+        ServerBankDialog.show(player, bankService, storageService, economy, serverBankService, moneyFormatter,
+            upgradeRegistry, bankSettings, settings, messages);
+    }
+
+    private static Map<String, String> vars(
+        MoneyFormatter moneyFormatter,
+        BigDecimal bankBalance,
+        BigDecimal serverBalance,
+        ServerBankMilestoneSnapshot snapshot
+    ) {
+        Map<String, String> vars = new HashMap<>();
+        moneyFormatter.putVars(vars, "bank_balance", bankBalance);
+        moneyFormatter.putVars(vars, "server_bank", serverBalance);
+        snapshot.remainingToNext().ifPresentOrElse(
+            remaining -> moneyFormatter.putVars(vars, "remaining", remaining),
+            () -> moneyFormatter.putVars(vars, "remaining", BigDecimal.ZERO)
+        );
+        snapshot.next().ifPresentOrElse(
+            next -> {
+                vars.put("next_milestone", next.displayName());
+                moneyFormatter.putVars(vars, "next_milestone_amount", next.amount());
+            },
+            () -> {
+                vars.put("next_milestone", "None");
+                moneyFormatter.putVars(vars, "next_milestone_amount", BigDecimal.ZERO);
+            }
+        );
+        vars.put("bonus_rate", formatRate(snapshot.bonusInterestRate()));
+        vars.put("bonus_rate_raw", snapshot.bonusInterestRate().toPlainString());
+        return vars;
+    }
+
+    private static BigDecimal pct(BigDecimal base, int percent) {
+        return base.multiply(BigDecimal.valueOf(percent))
+            .divide(BigDecimal.valueOf(100), 2, RoundingMode.FLOOR);
+    }
+
+    private static String formatRate(BigDecimal rate) {
+        return rate.multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString() + "%";
+    }
+}

@@ -132,11 +132,16 @@ public final class BankServiceImpl implements HavenVaultBankService {
 
     @Override
     public VaultResult<BankAccountView> accrueForLogin(UUID playerId) {
+        return accrueForLogin(playerId, BigDecimal.ZERO);
+    }
+
+    public VaultResult<BankAccountView> accrueForLogin(UUID playerId, BigDecimal additionalRate) {
         Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(additionalRate, "additionalRate");
         if (repository == null) return persistenceFailure();
         try {
             BankAccountRecord account = repository.getOrCreate(playerId);
-            AccrualResult accrual = interestEngine.compute(account);
+            AccrualResult accrual = interestEngine.compute(account, additionalRate);
             BankAccountRecord updated = repository.applyAccrual(
                 playerId,
                 accrual.interest(),
