@@ -151,12 +151,14 @@ public final class HavenVaultPlugin extends JavaPlugin {
         Objects.requireNonNull(getCommand("deposit"), "deposit command not in plugin.yml")
             .setExecutor(new DepositCommand(storageService, blacklistRef::get));
 
-        BankCommand bankCommand = new BankCommand(bankService, storageService, economyService, upgradeRegistryRef::get);
+        BankCommand bankCommand = new BankCommand(bankService, storageService, economyService,
+            upgradeRegistryRef::get, () -> guiRef.get().bankDialog);
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
 
-        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService, upgradeRegistryRef::get);
+        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService,
+            upgradeRegistryRef::get, () -> guiRef.get().bankDialog);
         Objects.requireNonNull(getCommand("upgrades"), "upgrades command not in plugin.yml")
             .setExecutor(upgradesCommand);
         Objects.requireNonNull(getCommand("upgrades")).setTabCompleter(upgradesCommand);

@@ -16,17 +16,25 @@ public final class GuiSettings {
 
     public final StorageGui storage;
     public final ArmoryGui armory;
+    public final BankDialogSettings bankDialog;
 
-    private GuiSettings(StorageGui storage, ArmoryGui armory) {
+    private GuiSettings(StorageGui storage, ArmoryGui armory, BankDialogSettings bankDialog) {
         this.storage = storage;
         this.armory = armory;
+        this.bankDialog = bankDialog;
     }
 
     public static GuiSettings from(FileConfiguration config) {
         ConfigurationSection gui = config.getConfigurationSection("gui");
         ConfigurationSection storageSec = gui != null ? gui.getConfigurationSection("storage") : null;
         ConfigurationSection armorySec  = gui != null ? gui.getConfigurationSection("armory")  : null;
-        return new GuiSettings(StorageGui.from(storageSec), ArmoryGui.from(armorySec));
+        ConfigurationSection dialogsSec = gui != null ? gui.getConfigurationSection("dialogs")  : null;
+        ConfigurationSection bankSec    = dialogsSec != null ? dialogsSec.getConfigurationSection("bank") : null;
+        return new GuiSettings(
+            StorageGui.from(storageSec),
+            ArmoryGui.from(armorySec),
+            BankDialogSettings.from(bankSec)
+        );
     }
 
     // ──────────── ButtonConfig ────────────
@@ -107,23 +115,19 @@ public final class GuiSettings {
         public final ButtonConfig filler;
         public final ButtonConfig emptySlot;
         public final ButtonConfig slotItem;
-        public final int navPrevSlot;
-        public final ButtonConfig navPrev;
-        public final int navNextSlot;
-        public final ButtonConfig navNext;
+        public final ButtonConfig pageIcon;
+        public final ButtonConfig currentPageIcon;
 
         public StorageGui(
             String titleTemplate, ButtonConfig filler, ButtonConfig emptySlot, ButtonConfig slotItem,
-            int navPrevSlot, ButtonConfig navPrev, int navNextSlot, ButtonConfig navNext
+            ButtonConfig pageIcon, ButtonConfig currentPageIcon
         ) {
             this.titleTemplate = titleTemplate;
             this.filler = filler;
             this.emptySlot = emptySlot;
             this.slotItem = slotItem;
-            this.navPrevSlot = navPrevSlot;
-            this.navPrev = navPrev;
-            this.navNextSlot = navNextSlot;
-            this.navNext = navNext;
+            this.pageIcon = pageIcon;
+            this.currentPageIcon = currentPageIcon;
         }
 
         public String title(int page, int totalPages) {
@@ -137,24 +141,23 @@ public final class GuiSettings {
             String title = sec != null
                 ? sec.getString("title", "Storage (Page {page}/{total_pages})")
                 : "Storage (Page {page}/{total_pages})";
-            int prevSlot = sec != null ? sec.getInt("nav-prev.slot", 45) : 45;
-            int nextSlot = sec != null ? sec.getInt("nav-next.slot", 53) : 53;
             return new StorageGui(
                 title,
                 ButtonConfig.from(sec(sec, "filler"),
                     Material.GRAY_STAINED_GLASS_PANE, " ", List.of()),
                 ButtonConfig.from(sec(sec, "empty-slot"),
                     Material.LIGHT_BLUE_STAINED_GLASS_PANE, "&7Available Slot",
-                    List.of("&eShift-click &7to deposit an item here")),
+                    List.of("&eLeft-click &7to deposit from cursor",
+                            "&eShift-click &7from inventory to deposit here")),
                 ButtonConfig.from(sec(sec, "slot-item"),
-                    Material.PAPER, "{item_name} — {quantity} stored",
-                    List.of("Capacity: {capacity}", "Shift-click to withdraw")),
-                prevSlot,
-                ButtonConfig.from(sec(sec, "nav-prev"),
-                    Material.ARROW, "Previous Page", List.of()),
-                nextSlot,
-                ButtonConfig.from(sec(sec, "nav-next"),
-                    Material.ARROW, "Next Page", List.of())
+                    Material.PAPER, "&f{item_name} &7— {quantity} stored",
+                    List.of("&7Capacity: &f{capacity}",
+                            "&eLeft-click &7to withdraw one stack",
+                            "&eShift-click &7to withdraw all")),
+                ButtonConfig.from(sec(sec, "page-icon"),
+                    Material.CHEST, "&7Page {page}", List.of()),
+                ButtonConfig.from(sec(sec, "current-page-icon"),
+                    Material.ENDER_CHEST, "&fPage {page} &8(current)", List.of())
             );
         }
     }
@@ -216,11 +219,69 @@ public final class GuiSettings {
                     Material.ARMOR_STAND, "&5&lArmory", List.of("&7Slots: &f{slot_count}")),
                 ButtonConfig.from(sec(sec, "occupied-set"),
                     Material.IRON_CHESTPLATE, "&b{set_name}",
-                    List.of("&eLeft-click &7to equip", "&cShift-click &7to clear")),
+                    List.of("&eShift-click &7to equip (swap current gear to inventory)",
+                            "&fLeft-click &7to overwrite &8(click twice to confirm)")),
                 ButtonConfig.from(sec(sec, "empty-set"),
                     Material.GRAY_WOOL, "&7Empty Slot {set_index}",
-                    List.of("&eClick &7to save current gear"))
+                    List.of("&eLeft-click &7to save current gear (removes from you)"))
             );
+        }
+    }
+
+    // ──────────── BankDialogSettings ────────────
+
+    public static final class BankDialogSettings {
+
+        public final String title;
+        public final String walletLine;
+        public final String balanceLine;
+        public final String interestLine;
+        public final String depositLabel;
+        public final String withdrawLabel;
+        public final String upgradesLabel;
+        public final String closeLabel;
+
+        public BankDialogSettings(
+            String title, String walletLine, String balanceLine, String interestLine,
+            String depositLabel, String withdrawLabel, String upgradesLabel, String closeLabel
+        ) {
+            this.title = title;
+            this.walletLine = walletLine;
+            this.balanceLine = balanceLine;
+            this.interestLine = interestLine;
+            this.depositLabel = depositLabel;
+            this.withdrawLabel = withdrawLabel;
+            this.upgradesLabel = upgradesLabel;
+            this.closeLabel = closeLabel;
+        }
+
+        public String formatWallet(String wallet) {
+            return replace(walletLine, Map.of("wallet", wallet));
+        }
+
+        public String formatBalance(String balance, String cap) {
+            return replace(balanceLine, Map.of("balance", balance, "cap", cap));
+        }
+
+        public String formatInterest(String rate, String streak) {
+            return replace(interestLine, Map.of("rate", rate, "streak", streak));
+        }
+
+        public static BankDialogSettings from(ConfigurationSection sec) {
+            return new BankDialogSettings(
+                str(sec, "title",          "Bank"),
+                str(sec, "wallet-line",    "Wallet: {wallet}"),
+                str(sec, "balance-line",   "Bank: {balance} / {cap}"),
+                str(sec, "interest-line",  "Interest: {rate}% daily  |  Streak: {streak} days"),
+                str(sec, "deposit-label",  "Deposit"),
+                str(sec, "withdraw-label", "Withdraw"),
+                str(sec, "upgrades-label", "Upgrades"),
+                str(sec, "close-label",    "Close")
+            );
+        }
+
+        private static String str(ConfigurationSection sec, String key, String def) {
+            return sec != null ? sec.getString(key, def) : def;
         }
     }
 

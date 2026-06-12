@@ -8,6 +8,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
+import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -29,7 +30,8 @@ public final class UpgradesDialog {
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
-        UpgradeRegistry upgradeRegistry
+        UpgradeRegistry upgradeRegistry,
+        GuiSettings.BankDialogSettings settings
     ) {
         List<String> purchased = bankService.purchasedUpgrades(player.getUniqueId());
         List<UpgradeDefinition> upgrades = upgradeRegistry.all();
@@ -55,7 +57,7 @@ public final class UpgradesDialog {
                 .action(DialogAction.customClick((view, audience) -> {
                     if (!(audience instanceof Player p)) return;
                     handlePurchase(p, defId, upgradeRegistry, bankService, storageService, economy);
-                    UpgradesDialog.show(p, bankService, storageService, economy, upgradeRegistry);
+                    UpgradesDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings);
                 }, BankDialog.oneTimeOpts()))
                 .build());
         }
@@ -63,7 +65,7 @@ public final class UpgradesDialog {
         ActionButton bankBtn = ActionButton.builder(Component.text("← Bank"))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
-                BankDialog.show(p, bankService, storageService, economy, upgradeRegistry);
+                BankDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings);
             }, BankDialog.oneTimeOpts()))
             .build();
 

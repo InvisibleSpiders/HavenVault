@@ -3,6 +3,7 @@
 # Placeholders:
 #   storage: {page}, {total_pages}, {slot_index}, {quantity}, {capacity}, {item_name}
 #   armory:  {slot_count}, {set_name}, {set_index}
+#   bank dialog: {wallet}, {balance}, {cap}, {rate}, {streak}
 #
 # Optional per-button properties (omit to use defaults):
 #   custom-model-data: <int>   resource-pack model override (0 = unset)
@@ -31,24 +32,24 @@ gui:
       material: LIGHT_BLUE_STAINED_GLASS_PANE
       name: "&7Available Slot"
       lore:
-        - "&eShift-click &7to deposit an item here"
+        - "&eLeft-click &7to deposit from cursor"
+        - "&eShift-click &7from inventory to deposit here"
 
     slot-item:
       material: PAPER
       name: "&f{item_name} &7— {quantity} stored"
       lore:
         - "&7Capacity: &f{capacity}"
-        - "&eShift-click &7to withdraw"
+        - "&eLeft-click &7to withdraw one stack"
+        - "&eShift-click &7to withdraw all"
 
-    nav-prev:
-      slot: 45
-      material: ARROW
-      name: "Previous Page"
+    page-icon:
+      material: CHEST
+      name: "&7Page {page}"
 
-    nav-next:
-      slot: 53
-      material: ARROW
-      name: "Next Page"
+    current-page-icon:
+      material: ENDER_CHEST
+      name: "&fPage {page} &8(current)"
 
   armory:
     title: "&5Armory"
@@ -86,3 +87,14 @@ gui:
       name: "&7Empty Slot {set_index}"
       lore:
         - "&eLeft-click &7to save current gear (removes from you)"
+
+  dialogs:
+    bank:
+      title: "Bank"
+      wallet-line: "Wallet: {wallet}"
+      balance-line: "Bank: {balance} / {cap}"
+      interest-line: "Interest: {rate}% daily  |  Streak: {streak} days"
+      deposit-label: "Deposit"
+      withdraw-label: "Withdraw"
+      upgrades-label: "Upgrades"
+      close-label: "Close"
