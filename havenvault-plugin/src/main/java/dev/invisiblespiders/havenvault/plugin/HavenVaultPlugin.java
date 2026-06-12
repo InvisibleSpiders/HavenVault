@@ -37,6 +37,10 @@ import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.suite.VaultSuiteEntry;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -64,8 +68,10 @@ public final class HavenVaultPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        saveResource("messages.yml", false);
-        saveResource("gui.yml", false);
+        getConfig().options().copyDefaults(true);
+        saveConfig();
+        mergeDefaults("messages.yml");
+        mergeDefaults("gui.yml");
 
         StorageSlotRepository storageRepository;
         BankAccountRepository bankRepository;
@@ -176,6 +182,26 @@ public final class HavenVaultPlugin extends JavaPlugin {
             BACKUP_CHECK_TICKS, BACKUP_CHECK_TICKS);
 
         getLogger().info("HavenVault enabled.");
+    }
+
+    private void mergeDefaults(String resourceName) {
+        java.io.File file = new java.io.File(getDataFolder(), resourceName);
+        if (!file.exists()) {
+            saveResource(resourceName, false);
+            return;
+        }
+        InputStream defaultStream = getResource(resourceName);
+        if (defaultStream == null) return;
+        YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+            new InputStreamReader(defaultStream, StandardCharsets.UTF_8));
+        YamlConfiguration current = YamlConfiguration.loadConfiguration(file);
+        current.setDefaults(defaults);
+        current.options().copyDefaults(true);
+        try {
+            current.save(file);
+        } catch (IOException e) {
+            getLogger().warning("Could not update " + resourceName + ": " + e.getMessage());
+        }
     }
 
     private HavenEconomyService resolveEconomy() {
