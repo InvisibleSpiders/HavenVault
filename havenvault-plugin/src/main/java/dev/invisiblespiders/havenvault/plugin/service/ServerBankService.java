@@ -44,10 +44,6 @@ public final class ServerBankService {
         }
 
         double walletAmount = normalizedAmount.doubleValue();
-        if (!economy.has(playerId, walletAmount)) {
-            return insufficientWalletBalance();
-        }
-
         try {
             if (!economy.withdraw(playerId, walletAmount)) {
                 return insufficientWalletBalance();
