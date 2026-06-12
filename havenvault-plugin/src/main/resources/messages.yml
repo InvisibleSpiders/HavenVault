@@ -6,6 +6,9 @@ player:
   players-only: "&cThis command can only be used by players."
   no-permission: "&cYou do not have permission to use that HavenVault feature."
 
+# Money placeholders such as {wallet}, {balance}, {cap}, {amount}, and {remaining}
+# use the configured economy formatter when available. Add _raw for the
+# unformatted number, such as {balance_raw}, {cap_raw}, or {amount_raw}.
 bank:
   interest-collected: "&aCollected &f{amount}&a in bank interest."
   login-collection: "&aWelcome back. Your bank accrued &f{amount}&a while you were away."

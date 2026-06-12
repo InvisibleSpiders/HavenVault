@@ -16,10 +16,12 @@ import org.bukkit.event.player.PlayerJoinEvent;
 public final class BankLoginListener implements Listener {
 
     private final HavenVaultBankService bankService;
+    private final MoneyFormatter moneyFormatter;
     private final Messages messages;
 
-    public BankLoginListener(HavenVaultBankService bankService, Messages messages) {
+    public BankLoginListener(HavenVaultBankService bankService, MoneyFormatter moneyFormatter, Messages messages) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
+        this.moneyFormatter = Objects.requireNonNull(moneyFormatter, "moneyFormatter");
         this.messages = Objects.requireNonNull(messages, "messages");
     }
 
@@ -40,6 +42,6 @@ public final class BankLoginListener implements Listener {
     private void sendInterestMessage(Player player, BigDecimal amount) {
         messages.send(player, "bank.login-collection",
             "&aWelcome back. Your bank accrued &f{amount}&a while you were away.",
-            Map.of("amount", amount.toPlainString()));
+            moneyFormatter.vars("amount", amount));
     }
 }
