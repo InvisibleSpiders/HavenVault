@@ -122,6 +122,24 @@ class ServerBankRepositoryTest {
         assertThat(transactions.get(1).reason()).contains("two");
     }
 
+    @Test
+    void findAllTransactionsReturnsEveryRowByIdAscending() throws Exception {
+        ServerBankRepository repo = new ServerBankRepository(migratedDataSource("all-transactions.db"));
+
+        repo.recordAdminAdjustment(new BigDecimal("1.00"), "Console", "one");
+        repo.recordAdminAdjustment(new BigDecimal("2.00"), "Console", "two");
+        repo.recordAdminAdjustment(new BigDecimal("3.00"), "Console", "three");
+
+        List<ServerBankTransactionRecord> transactions = repo.findAllTransactions();
+
+        assertThat(transactions)
+            .extracting(transaction -> transaction.reason().orElseThrow())
+            .containsExactly("one", "two", "three");
+        assertThat(transactions)
+            .extracting(ServerBankTransactionRecord::id)
+            .isSorted();
+    }
+
     private DataSource migratedDataSource(String fileName) throws Exception {
         DataSource ds = new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve(fileName));
         try (Connection c = ds.getConnection(); Statement s = c.createStatement()) {

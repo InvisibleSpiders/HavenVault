@@ -23,7 +23,6 @@ import java.util.zip.GZIPOutputStream;
 public final class ServerBankBackupSystem implements BackupSystem {
 
     private static final Gson GSON = new GsonBuilder().serializeNulls().create();
-    private static final int RECENT_TRANSACTION_LIMIT = 100;
 
     private final ServerBankRepository repository;
 
@@ -42,7 +41,7 @@ public final class ServerBankBackupSystem implements BackupSystem {
         List<ServerBankTransactionRecord> transactions;
         try {
             balance = repository.balance();
-            transactions = repository.recentTransactions(RECENT_TRANSACTION_LIMIT);
+            transactions = repository.findAllTransactions();
         } catch (SQLException e) {
             throw new IOException("Failed to read server-bank data for backup: " + e.getMessage(), e);
         }

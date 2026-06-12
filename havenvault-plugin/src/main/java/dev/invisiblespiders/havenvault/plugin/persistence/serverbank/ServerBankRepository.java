@@ -50,6 +50,12 @@ public final class ServerBankRepository {
         LIMIT ?
         """;
 
+    private static final String FIND_ALL_TRANSACTIONS_SQL = """
+        SELECT id, type, amount, balance_after, player_id, player_name, actor_name, reason, created_at
+        FROM havenvault_server_bank_transactions
+        ORDER BY id ASC
+        """;
+
     private final DataSource dataSource;
 
     public ServerBankRepository(DataSource dataSource) {
@@ -113,6 +119,18 @@ public final class ServerBankRepository {
                 while (rs.next()) {
                     transactions.add(mapTransaction(rs));
                 }
+            }
+        }
+        return List.copyOf(transactions);
+    }
+
+    public List<ServerBankTransactionRecord> findAllTransactions() throws SQLException {
+        List<ServerBankTransactionRecord> transactions = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_ALL_TRANSACTIONS_SQL);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                transactions.add(mapTransaction(rs));
             }
         }
         return List.copyOf(transactions);

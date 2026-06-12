@@ -89,4 +89,34 @@ class ServerBankBackupSystemTest {
         assertThat(json).contains("\"balance\":\"45.123\"");
         assertThat(json).contains("\"amount\":\"45.123\"");
     }
+
+    @Test
+    void exportIncludesTransactionsOlderThanRecentHistoryLimit() throws Exception {
+        DataSource dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("server-bank-full.db"));
+        try (Connection c = dataSource.getConnection(); Statement s = c.createStatement()) {
+            s.executeUpdate(Files.readString(MIGRATION));
+        }
+        ServerBankRepository repository = new ServerBankRepository(dataSource);
+        repository.recordAdminAdjustment(new BigDecimal("1.00"), "Console", "oldest-row");
+        for (int i = 0; i < 100; i++) {
+            repository.recordAdminAdjustment(new BigDecimal("1.00"), "Console", "newer-row-" + i);
+        }
+        Path output = tempDir.resolve("server-bank-full.json.gz");
+
+        new ServerBankBackupSystem(repository).export(output);
+
+        String json;
+        try (GZIPInputStream gzip = new GZIPInputStream(Files.newInputStream(output));
+             InputStreamReader reader = new InputStreamReader(gzip, StandardCharsets.UTF_8)) {
+            StringBuilder builder = new StringBuilder();
+            char[] buffer = new char[1024];
+            int read;
+            while ((read = reader.read(buffer)) != -1) {
+                builder.append(buffer, 0, read);
+            }
+            json = builder.toString();
+        }
+        assertThat(json).contains("\"reason\":\"oldest-row\"");
+        assertThat(json).contains("\"reason\":\"newer-row-99\"");
+    }
 }
