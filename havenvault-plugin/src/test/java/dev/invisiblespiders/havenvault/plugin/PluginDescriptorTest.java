@@ -107,6 +107,10 @@ class PluginDescriptorTest {
         assertThat(config.getString("bank.caps.max-balance")).isNotBlank();
         assertThat(config.getBoolean("server-bank.enabled")).isTrue();
         assertThat(config.getConfigurationSection("server-bank.milestones")).isNotNull();
+        assertThat(config.getInt("server-bank.history.public-contributions-limit")).isEqualTo(10);
+        assertThat(config.getInt("server-bank.history.admin-deposits-limit")).isEqualTo(10);
+        assertThat(config.getInt("server-bank.history.admin-transactions-limit")).isEqualTo(10);
+        assertThat(config.getBoolean("server-bank.refunds.enabled")).isTrue();
         assertThat(config.getString("date.timezone")).isEqualTo("system");
 
         assertThat(config.getConfigurationSection("armory")).isNotNull();
@@ -125,6 +129,7 @@ class PluginDescriptorTest {
         assertMessage(messages, "bank.login-collection");
         assertMessage(messages, "server-bank.deposit-success");
         assertMessage(messages, "server-bank.bank-transfer-success");
+        assertMessage(messages, "server-bank.history-unavailable");
         assertMessage(messages, "server-bank.milestone-reached");
         assertMessage(messages, "server-bank.milestone-lost");
         assertMessage(messages, "storage.blacklisted");
@@ -136,6 +141,8 @@ class PluginDescriptorTest {
         assertMessage(messages, "admin.backup-created");
         assertMessage(messages, "admin.backup-failed");
         assertMessage(messages, "admin.server-bank.adjusted");
+        assertMessage(messages, "admin.server-bank.history-empty");
+        assertMessage(messages, "admin.server-bank.refund-success");
     }
 
     private static YamlConfiguration load(String resourceName) {

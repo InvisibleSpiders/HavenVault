@@ -123,6 +123,27 @@ class ServerBankRepositoryTest {
     }
 
     @Test
+    void recentPlayerContributionsIncludesOnlyPlayerDonationSourcesNewestFirst() throws Exception {
+        ServerBankRepository repo = new ServerBankRepository(migratedDataSource("public-contributions.db"));
+        UUID playerOne = UUID.fromString("00000000-0000-0000-0000-000000000111");
+        UUID playerTwo = UUID.fromString("00000000-0000-0000-0000-000000000222");
+
+        repo.recordDonation(playerOne, "WalletPlayer", new BigDecimal("10.00"), "donation");
+        repo.recordAdminAdjustment(new BigDecimal("5.00"), "Console", "seed");
+        repo.recordDonation(playerTwo, "BankPlayer", new BigDecimal("20.00"), "bank-transfer");
+        repo.recordDonation(playerOne, "HiddenPlayer", new BigDecimal("30.00"), "internal-test");
+
+        List<ServerBankTransactionRecord> contributions = repo.recentPlayerContributions(10);
+
+        assertThat(contributions)
+            .extracting(transaction -> transaction.playerName().orElseThrow())
+            .containsExactly("BankPlayer", "WalletPlayer");
+        assertThat(contributions)
+            .extracting(transaction -> transaction.reason().orElseThrow())
+            .containsExactly("bank-transfer", "donation");
+    }
+
+    @Test
     void findAllTransactionsReturnsEveryRowByIdAscending() throws Exception {
         ServerBankRepository repo = new ServerBankRepository(migratedDataSource("all-transactions.db"));
 

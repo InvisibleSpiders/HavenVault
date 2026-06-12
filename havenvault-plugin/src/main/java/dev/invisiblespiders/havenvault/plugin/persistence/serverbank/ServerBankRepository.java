@@ -50,6 +50,15 @@ public final class ServerBankRepository {
         LIMIT ?
         """;
 
+    private static final String FIND_RECENT_PLAYER_CONTRIBUTIONS_SQL = """
+        SELECT id, type, amount, balance_after, player_id, player_name, actor_name, reason, created_at
+        FROM havenvault_server_bank_transactions
+        WHERE type = ?
+          AND reason IN ('donation', 'bank-transfer')
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+        """;
+
     private static final String FIND_ALL_TRANSACTIONS_SQL = """
         SELECT id, type, amount, balance_after, player_id, player_name, actor_name, reason, created_at
         FROM havenvault_server_bank_transactions
@@ -115,6 +124,24 @@ public final class ServerBankRepository {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(FIND_RECENT_TRANSACTIONS_SQL)) {
             ps.setInt(1, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    transactions.add(mapTransaction(rs));
+                }
+            }
+        }
+        return List.copyOf(transactions);
+    }
+
+    public List<ServerBankTransactionRecord> recentPlayerContributions(int limit) throws SQLException {
+        if (limit <= 0) {
+            throw new IllegalArgumentException("limit must be positive");
+        }
+        List<ServerBankTransactionRecord> transactions = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_RECENT_PLAYER_CONTRIBUTIONS_SQL)) {
+            ps.setString(1, ServerBankTransactionType.PLAYER_DONATION.name());
+            ps.setInt(2, limit);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     transactions.add(mapTransaction(rs));

@@ -39,6 +39,7 @@ server-bank:
   insufficient-wallet: "&cInsufficient wallet balance."
   insufficient-bank: "&cInsufficient bank balance."
   bank-transfer-success: "&aMoved &f{amount}&a from your bank to the server bank. Server balance: &f{balance}"
+  history-unavailable: "&cServer-bank contribution history is unavailable."
   milestone-reached: "&6[Server Bank] &eReached &f{milestone}&e at &f{balance}&e. Everyone earns &f{bonus_rate}&e bonus daily interest."
   milestone-lost: "&6[Server Bank] &eDropped below &f{previous_milestone}&e. Bonus daily interest is now &f{bonus_rate}&e."
 
@@ -127,6 +128,10 @@ admin:
     add-usage: "Usage: /vault admin serverbank add <amount> <reason>"
     remove-usage: "Usage: /vault admin serverbank remove <amount> <reason>"
     adjusted: "Server bank adjusted by {amount}. Balance: {balance}"
+    history-empty: "No server-bank history entries found."
+    refund-success: "Refunded transaction {transaction_id} for {player}: {amount}. Server bank balance: {balance}"
+    refund-failed: "Server-bank refund failed: {reason}"
+    refund-usage: "Usage: /vault admin serverbank refund <transaction-id> <reason>"
   armory:
     no-permission: "You do not have permission to administer the armory."
     slots-usage: "Usage: /vault admin armory slots <set|add|remove> <player> <amount>"
