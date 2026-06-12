@@ -476,6 +476,9 @@ public final class GuiSettings {
         public final String deposit50Label;
         public final String depositAllLabel;
         public final String topUpLabel;
+        public final String sourceToggleLabel;
+        public final String sourceWalletLabel;
+        public final String sourceBankLabel;
         public final String customAmountLabel;
         public final String confirmLabel;
         public final String backLabel;
@@ -494,6 +497,9 @@ public final class GuiSettings {
             this.deposit50Label = str(sec, "deposit-50-label", "50%");
             this.depositAllLabel = str(sec, "deposit-all-label", "All");
             this.topUpLabel = str(sec, "top-up-label", "Top Up Goal");
+            this.sourceToggleLabel = str(sec, "source-toggle-label", "Use Player Bank Balance");
+            this.sourceWalletLabel = str(sec, "source-wallet-label", "Wallet");
+            this.sourceBankLabel = str(sec, "source-bank-label", "Bank");
             this.customAmountLabel = str(sec, "custom-amount-label", "Custom Amount");
             this.confirmLabel = str(sec, "confirm-label", "Confirm");
             this.backLabel = str(sec, "back-label", "<- Bank");
