@@ -5,7 +5,9 @@ import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -22,15 +24,18 @@ public final class StorageMenuListener implements Listener {
     private final HavenVaultStorageService storageService;
     private final Supplier<GuiSettings.StorageGui> gui;
     private final Supplier<ItemBlacklist> blacklist;
+    private final Messages messages;
 
     public StorageMenuListener(
         HavenVaultStorageService storageService,
         Supplier<GuiSettings.StorageGui> gui,
-        Supplier<ItemBlacklist> blacklist
+        Supplier<ItemBlacklist> blacklist,
+        Messages messages
     ) {
         this.storageService = storageService;
         this.gui = gui;
         this.blacklist = blacklist;
+        this.messages = messages;
     }
 
     @EventHandler
@@ -96,7 +101,7 @@ public final class StorageMenuListener implements Listener {
         int freeSpace = countFreeInventorySpace(player, (int) Math.min(toWithdraw, Integer.MAX_VALUE));
         long actualWithdraw = Math.min(toWithdraw, freeSpace);
         if (actualWithdraw <= 0) {
-            player.sendMessage("§cInventory full.");
+            messages.send(player, "storage.inventory-full", "&cInventory full.");
             return;
         }
 
@@ -105,7 +110,8 @@ public final class StorageMenuListener implements Listener {
             result.value().ifPresent(item -> player.getInventory().addItem(item));
             refreshMenu(player, menuHolder);
         } else {
-            player.sendMessage("§cWithdraw failed: " + result.message());
+            messages.send(player, "storage.withdraw-failed", "&cWithdraw failed: {reason}",
+                Map.of("reason", result.message()));
         }
     }
 
@@ -122,7 +128,7 @@ public final class StorageMenuListener implements Listener {
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || clicked.getType().isAir()) return;
         if (blacklist.get().isBlacklisted(clicked.getType())) {
-            player.sendMessage("§cThat item cannot be stored.");
+            messages.send(player, "storage.blacklisted", "&cThat item cannot be stored.");
             return;
         }
 
@@ -141,12 +147,12 @@ public final class StorageMenuListener implements Listener {
                 return;
             }
         }
-        player.sendMessage("§eNo available storage slots.");
+        messages.send(player, "storage.no-available-slots", "&eNo available storage slots.");
     }
 
     private void tryCursorDeposit(Player player, StorageMenuHolder menuHolder, int slotIndex, ItemStack cursor) {
         if (blacklist.get().isBlacklisted(cursor.getType())) {
-            player.sendMessage("§cThat item cannot be stored.");
+            messages.send(player, "storage.blacklisted", "&cThat item cannot be stored.");
             return;
         }
         VaultResult<Long> result = storageService.deposit(player.getUniqueId(), slotIndex, cursor);
@@ -164,13 +170,14 @@ public final class StorageMenuListener implements Listener {
                 refreshMenu(player, menuHolder);
             }
         } else {
-            player.sendMessage("§cDeposit failed: " + result.message());
+            messages.send(player, "storage.deposit-failed", "&cDeposit failed: {reason}",
+                Map.of("reason", result.message()));
         }
     }
 
     private void tryDeposit(Player player, StorageMenuHolder menuHolder, int slotIndex, ItemStack item) {
         if (blacklist.get().isBlacklisted(item.getType())) {
-            player.sendMessage("§cThat item cannot be stored.");
+            messages.send(player, "storage.blacklisted", "&cThat item cannot be stored.");
             return;
         }
         VaultResult<Long> result = storageService.deposit(player.getUniqueId(), slotIndex, item);
@@ -183,7 +190,8 @@ public final class StorageMenuListener implements Listener {
                 refreshMenu(player, menuHolder);
             }
         } else {
-            player.sendMessage("§cDeposit failed: " + result.message());
+            messages.send(player, "storage.deposit-failed", "&cDeposit failed: {reason}",
+                Map.of("reason", result.message()));
         }
     }
 

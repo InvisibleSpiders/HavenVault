@@ -33,7 +33,7 @@ public final class StorageMenu {
 
         StorageMenuHolder holder = new StorageMenuHolder(player.getUniqueId(), safePage);
         Inventory inv = Bukkit.createInventory(
-            holder, GuiSettings.StorageGui.INVENTORY_SIZE, gui.title(safePage + 1, total));
+            holder, GuiSettings.StorageGui.INVENTORY_SIZE, gui.title(player, safePage + 1, total));
         holder.setInventory(inv);
 
         // Fill item rows
@@ -43,15 +43,15 @@ public final class StorageMenu {
             Math.min(offset + GuiSettings.StorageGui.SLOTS_PER_PAGE, allSlots.size())
         );
         for (int i = 0; i < pageSlots.size(); i++) {
-            inv.setItem(i, slotItem(pageSlots.get(i), gui));
+            inv.setItem(i, slotItem(player, pageSlots.get(i), gui));
         }
         for (int i = pageSlots.size(); i < GuiSettings.StorageGui.SLOTS_PER_PAGE; i++) {
-            inv.setItem(i, gui.filler.build());
+            inv.setItem(i, gui.filler.build(player));
         }
 
         // Fill bottom row with fillers, then overlay page icons
         for (int i = BOTTOM_ROW_START; i < GuiSettings.StorageGui.INVENTORY_SIZE; i++) {
-            inv.setItem(i, gui.filler.build());
+            inv.setItem(i, gui.filler.build(player));
         }
         int displayCount = Math.min(total, BOTTOM_ROW_SIZE);
         int startPage, startSlot;
@@ -64,20 +64,20 @@ public final class StorageMenu {
         }
         for (int i = 0; i < displayCount; i++) {
             int p = startPage + i;
-            inv.setItem(startSlot + i, buildPageIcon(allSlots, p, safePage, total, gui));
+            inv.setItem(startSlot + i, buildPageIcon(player, allSlots, p, safePage, total, gui));
         }
 
         player.openInventory(inv);
     }
 
     static ItemStack buildPageIcon(
-        List<StorageSlotView> allSlots, int page, int currentPage, int totalPages,
+        Player player, List<StorageSlotView> allSlots, int page, int currentPage, int totalPages,
         GuiSettings.StorageGui gui
     ) {
         boolean isCurrent = page == currentPage;
         GuiSettings.ButtonConfig config = isCurrent ? gui.currentPageIcon : gui.pageIcon;
         Material mat = isCurrent ? Material.ENDER_CHEST : Material.CHEST;
-        ItemStack icon = config.buildWith(mat, Map.of(
+        ItemStack icon = config.buildWith(player, mat, Map.of(
             "page", String.valueOf(page + 1),
             "total_pages", String.valueOf(totalPages)
         ));
@@ -109,9 +109,9 @@ public final class StorageMenu {
         return icon;
     }
 
-    private static ItemStack slotItem(StorageSlotView slot, GuiSettings.StorageGui gui) {
+    private static ItemStack slotItem(Player player, StorageSlotView slot, GuiSettings.StorageGui gui) {
         if (slot.itemFingerprint().isEmpty() || slot.quantity() == 0) {
-            return gui.emptySlot.build();
+            return gui.emptySlot.build(player, Map.of("slot_index", String.valueOf(slot.slotIndex())));
         }
         String cap = slot.capacity().isUnlimited()
             ? "unlimited"
@@ -121,7 +121,7 @@ public final class StorageMenu {
         Material material = stored.map(ItemStack::getType).orElse(gui.slotItem.material());
         String itemName = stored.map(StorageMenu::friendlyName).orElse("Unknown");
 
-        return gui.slotItem.buildWith(material, Map.of(
+        return gui.slotItem.buildWith(player, material, Map.of(
             "slot_index", String.valueOf(slot.slotIndex()),
             "quantity",   String.valueOf(slot.quantity()),
             "capacity",   cap,

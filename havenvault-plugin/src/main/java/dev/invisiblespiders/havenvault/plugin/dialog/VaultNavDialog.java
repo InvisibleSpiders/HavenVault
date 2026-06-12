@@ -1,5 +1,6 @@
 package dev.invisiblespiders.havenvault.plugin.dialog;
 
+import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -16,31 +17,31 @@ public final class VaultNavDialog {
 
     private VaultNavDialog() {}
 
-    public static void show(Player player) {
+    public static void show(Player player, GuiSettings.VaultDialogSettings settings) {
         ClickCallback.Options opts = ClickCallback.Options.builder()
             .uses(1)
             .lifetime(Duration.ofMinutes(10))
             .build();
 
-        ActionButton bankBtn = ActionButton.builder(Component.text("Bank").color(NamedTextColor.GOLD))
+        ActionButton bankBtn = ActionButton.builder(settings.component(player, settings.bankLabel).color(NamedTextColor.GOLD))
             .action(DialogAction.customClick((view, audience) -> {
                 if (audience instanceof Player p) p.performCommand("bank");
             }, opts))
             .build();
 
-        ActionButton storageBtn = ActionButton.builder(Component.text("Storage").color(NamedTextColor.GREEN))
+        ActionButton storageBtn = ActionButton.builder(settings.component(player, settings.storageLabel).color(NamedTextColor.GREEN))
             .action(DialogAction.customClick((view, audience) -> {
                 if (audience instanceof Player p) p.performCommand("storage");
             }, opts))
             .build();
 
-        ActionButton armoryBtn = ActionButton.builder(Component.text("Armory").color(NamedTextColor.AQUA))
+        ActionButton armoryBtn = ActionButton.builder(settings.component(player, settings.armoryLabel).color(NamedTextColor.AQUA))
             .action(DialogAction.customClick((view, audience) -> {
                 if (audience instanceof Player p) p.performCommand("armory");
             }, opts))
             .build();
 
-        ActionButton closeBtn = ActionButton.builder(Component.text("Close"))
+        ActionButton closeBtn = ActionButton.builder(settings.component(player, settings.closeLabel))
             .action(DialogAction.customClick((view, audience) -> {
                 if (audience instanceof Player p) p.closeDialog();
             }, opts))
@@ -48,7 +49,7 @@ public final class VaultNavDialog {
 
         Dialog dialog = Dialog.create(factory ->
             factory.empty()
-                .base(DialogBase.builder(Component.text("HavenVault"))
+                .base(DialogBase.builder(settings.component(player, settings.title))
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
                         .build())
                 .type(DialogType.multiAction(List.of(bankBtn, storageBtn, armoryBtn), closeBtn, 3))

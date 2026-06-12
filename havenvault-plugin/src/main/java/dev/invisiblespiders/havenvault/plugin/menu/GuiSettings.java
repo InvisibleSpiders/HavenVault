@@ -1,13 +1,15 @@
 package dev.invisiblespiders.havenvault.plugin.menu;
 
+import dev.invisiblespiders.havenvault.plugin.text.TextFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -17,27 +19,38 @@ public final class GuiSettings {
     public final StorageGui storage;
     public final ArmoryGui armory;
     public final BankDialogSettings bankDialog;
+    public final VaultDialogSettings vaultDialog;
 
-    private GuiSettings(StorageGui storage, ArmoryGui armory, BankDialogSettings bankDialog) {
+    private GuiSettings(
+        StorageGui storage,
+        ArmoryGui armory,
+        BankDialogSettings bankDialog,
+        VaultDialogSettings vaultDialog
+    ) {
         this.storage = storage;
         this.armory = armory;
         this.bankDialog = bankDialog;
+        this.vaultDialog = vaultDialog;
     }
 
     public static GuiSettings from(FileConfiguration config) {
-        ConfigurationSection gui = config.getConfigurationSection("gui");
-        ConfigurationSection storageSec = gui != null ? gui.getConfigurationSection("storage") : null;
-        ConfigurationSection armorySec  = gui != null ? gui.getConfigurationSection("armory")  : null;
-        ConfigurationSection dialogsSec = gui != null ? gui.getConfigurationSection("dialogs")  : null;
-        ConfigurationSection bankSec    = dialogsSec != null ? dialogsSec.getConfigurationSection("bank") : null;
-        return new GuiSettings(
-            StorageGui.from(storageSec),
-            ArmoryGui.from(armorySec),
-            BankDialogSettings.from(bankSec)
-        );
+        return from(config, new TextFormatter());
     }
 
-    // ──────────── ButtonConfig ────────────
+    public static GuiSettings from(FileConfiguration config, TextFormatter formatter) {
+        ConfigurationSection gui = config.getConfigurationSection("gui");
+        ConfigurationSection storageSec = gui != null ? gui.getConfigurationSection("storage") : null;
+        ConfigurationSection armorySec = gui != null ? gui.getConfigurationSection("armory") : null;
+        ConfigurationSection dialogsSec = gui != null ? gui.getConfigurationSection("dialogs") : null;
+        ConfigurationSection bankSec = dialogsSec != null ? dialogsSec.getConfigurationSection("bank") : null;
+        ConfigurationSection vaultSec = dialogsSec != null ? dialogsSec.getConfigurationSection("vault") : null;
+        return new GuiSettings(
+            StorageGui.from(storageSec, formatter),
+            ArmoryGui.from(armorySec, formatter),
+            BankDialogSettings.from(bankSec, formatter),
+            VaultDialogSettings.from(vaultSec, formatter)
+        );
+    }
 
     public record ButtonConfig(
         Material material,
@@ -46,23 +59,30 @@ public final class GuiSettings {
         int customModelData,
         boolean glow,
         boolean hideTooltip,
-        Set<ItemFlag> itemFlags
+        Set<ItemFlag> itemFlags,
+        TextFormatter formatter
     ) {
 
         public static ButtonConfig from(
-            ConfigurationSection sec, Material defMat, String defName, List<String> defLore
+            ConfigurationSection sec,
+            Material defMat,
+            String defName,
+            List<String> defLore,
+            TextFormatter formatter
         ) {
-            if (sec == null) return new ButtonConfig(defMat, defName, defLore, 0, false, false, Set.of());
+            if (sec == null) {
+                return new ButtonConfig(defMat, defName, defLore, 0, false, false, Set.of(), formatter);
+            }
             Material mat = Material.matchMaterial(sec.getString("material", defMat.name()));
             if (mat == null) mat = defMat;
             List<String> cfgLore = sec.getStringList("lore");
-            int cmd = sec.getInt("custom-model-data", 0);
-            boolean glow = sec.getBoolean("glow", false);
-            boolean hideTooltip = sec.getBoolean("hide-tooltip", false);
             Set<ItemFlag> flags = sec.getStringList("item-flags").stream()
                 .map(s -> {
-                    try { return ItemFlag.valueOf(s.toUpperCase()); }
-                    catch (IllegalArgumentException e) { return null; }
+                    try {
+                        return ItemFlag.valueOf(s.toUpperCase());
+                    } catch (IllegalArgumentException e) {
+                        return null;
+                    }
                 })
                 .filter(f -> f != null)
                 .collect(Collectors.toUnmodifiableSet());
@@ -70,24 +90,41 @@ public final class GuiSettings {
                 mat,
                 sec.getString("name", defName),
                 cfgLore.isEmpty() ? defLore : cfgLore,
-                cmd,
-                glow,
-                hideTooltip,
-                flags
+                sec.getInt("custom-model-data", 0),
+                sec.getBoolean("glow", false),
+                sec.getBoolean("hide-tooltip", false),
+                flags,
+                formatter
             );
         }
 
+        public ItemStack build() {
+            return build(null, Map.of());
+        }
+
+        public ItemStack build(Player viewer) {
+            return build(viewer, Map.of());
+        }
+
         public ItemStack build(Map<String, String> vars) {
-            return buildWith(material, vars);
+            return build(null, vars);
+        }
+
+        public ItemStack build(Player viewer, Map<String, String> vars) {
+            return buildWith(viewer, material, vars);
         }
 
         public ItemStack buildWith(Material overrideMaterial, Map<String, String> vars) {
+            return buildWith(null, overrideMaterial, vars);
+        }
+
+        public ItemStack buildWith(Player viewer, Material overrideMaterial, Map<String, String> vars) {
             ItemStack item = new ItemStack(overrideMaterial);
             ItemMeta meta = item.getItemMeta();
             if (meta != null) {
-                meta.setDisplayName(color(replace(name, vars)));
+                meta.setDisplayName(renderName(viewer, vars));
                 List<String> resolved = lore.stream()
-                    .map(line -> color(replace(line, vars)))
+                    .map(line -> formatter.render(viewer, line, vars))
                     .toList();
                 if (!resolved.isEmpty()) meta.setLore(resolved);
                 if (customModelData > 0) meta.setCustomModelData(customModelData);
@@ -99,15 +136,12 @@ public final class GuiSettings {
             return item;
         }
 
-        public ItemStack build() {
-            return build(Map.of());
+        String renderName(Player viewer, Map<String, String> vars) {
+            return formatter.render(viewer, name, vars);
         }
     }
 
-    // ──────────── StorageGui ────────────
-
     public static final class StorageGui {
-
         public static final int SLOTS_PER_PAGE = 45;
         static final int INVENTORY_SIZE = 54;
 
@@ -117,10 +151,16 @@ public final class GuiSettings {
         public final ButtonConfig slotItem;
         public final ButtonConfig pageIcon;
         public final ButtonConfig currentPageIcon;
+        private final TextFormatter formatter;
 
         public StorageGui(
-            String titleTemplate, ButtonConfig filler, ButtonConfig emptySlot, ButtonConfig slotItem,
-            ButtonConfig pageIcon, ButtonConfig currentPageIcon
+            String titleTemplate,
+            ButtonConfig filler,
+            ButtonConfig emptySlot,
+            ButtonConfig slotItem,
+            ButtonConfig pageIcon,
+            ButtonConfig currentPageIcon,
+            TextFormatter formatter
         ) {
             this.titleTemplate = titleTemplate;
             this.filler = filler;
@@ -128,44 +168,45 @@ public final class GuiSettings {
             this.slotItem = slotItem;
             this.pageIcon = pageIcon;
             this.currentPageIcon = currentPageIcon;
+            this.formatter = formatter;
         }
 
         public String title(int page, int totalPages) {
-            return color(replace(titleTemplate, Map.of(
-                "page", String.valueOf(page),
-                "total_pages", String.valueOf(totalPages)
-            )));
+            return title(null, page, totalPages);
         }
 
-        public static StorageGui from(ConfigurationSection sec) {
-            String title = sec != null
-                ? sec.getString("title", "Storage (Page {page}/{total_pages})")
-                : "Storage (Page {page}/{total_pages})";
+        public String title(Player viewer, int page, int totalPages) {
+            return formatter.render(viewer, titleTemplate, Map.of(
+                "page", String.valueOf(page),
+                "total_pages", String.valueOf(totalPages)
+            ));
+        }
+
+        public static StorageGui from(ConfigurationSection sec, TextFormatter formatter) {
+            String title = str(sec, "title", "Storage (Page {page}/{total_pages})");
             return new StorageGui(
                 title,
                 ButtonConfig.from(sec(sec, "filler"),
-                    Material.GRAY_STAINED_GLASS_PANE, " ", List.of()),
+                    Material.GRAY_STAINED_GLASS_PANE, " ", List.of(), formatter),
                 ButtonConfig.from(sec(sec, "empty-slot"),
                     Material.LIGHT_BLUE_STAINED_GLASS_PANE, "&7Available Slot",
                     List.of("&eLeft-click &7to deposit from cursor",
-                            "&eShift-click &7from inventory to deposit here")),
+                        "&eShift-click &7from inventory to deposit here"), formatter),
                 ButtonConfig.from(sec(sec, "slot-item"),
-                    Material.PAPER, "&f{item_name} &7— {quantity} stored",
+                    Material.PAPER, "&f{item_name} &7- {quantity} stored",
                     List.of("&7Capacity: &f{capacity}",
-                            "&eLeft-click &7to withdraw one stack",
-                            "&eShift-click &7to withdraw all")),
+                        "&eLeft-click &7to withdraw one stack",
+                        "&eShift-click &7to withdraw all"), formatter),
                 ButtonConfig.from(sec(sec, "page-icon"),
-                    Material.CHEST, "&7Page {page}", List.of()),
+                    Material.CHEST, "&7Page {page}", List.of(), formatter),
                 ButtonConfig.from(sec(sec, "current-page-icon"),
-                    Material.ENDER_CHEST, "&fPage {page} &8(current)", List.of())
+                    Material.ENDER_CHEST, "&fPage {page} &8(current)", List.of(), formatter),
+                formatter
             );
         }
     }
 
-    // ──────────── ArmoryGui ────────────
-
     public static final class ArmoryGui {
-
         static final int INVENTORY_SIZE = 54;
         public static final List<Integer> DEFAULT_SET_SLOTS =
             List.of(21, 22, 23, 30, 31, 32, 39, 40, 41);
@@ -180,13 +221,22 @@ public final class GuiSettings {
         public final ButtonConfig infoItem;
         public final ButtonConfig occupiedSet;
         public final ButtonConfig emptySet;
+        private final TextFormatter formatter;
 
         public ArmoryGui(
-            String title, int infoSlot, int closeSlot, List<Integer> setSlots,
-            ButtonConfig filler, ButtonConfig noSlotFiller, ButtonConfig closeBtn,
-            ButtonConfig infoItem, ButtonConfig occupiedSet, ButtonConfig emptySet
+            String title,
+            int infoSlot,
+            int closeSlot,
+            List<Integer> setSlots,
+            ButtonConfig filler,
+            ButtonConfig noSlotFiller,
+            ButtonConfig closeBtn,
+            ButtonConfig infoItem,
+            ButtonConfig occupiedSet,
+            ButtonConfig emptySet,
+            TextFormatter formatter
         ) {
-            this.title = color(title);
+            this.title = title;
             this.infoSlot = infoSlot;
             this.closeSlot = closeSlot;
             this.setSlots = setSlots;
@@ -196,42 +246,49 @@ public final class GuiSettings {
             this.infoItem = infoItem;
             this.occupiedSet = occupiedSet;
             this.emptySet = emptySet;
+            this.formatter = formatter;
         }
 
-        public static ArmoryGui from(ConfigurationSection sec) {
+        public String title(Player viewer) {
+            return formatter.render(viewer, title, Map.of());
+        }
+
+        public Component component(Player viewer, String template, Map<String, String> vars) {
+            return formatter.component(viewer, template, vars);
+        }
+
+        public static ArmoryGui from(ConfigurationSection sec, TextFormatter formatter) {
             List<Integer> slots = DEFAULT_SET_SLOTS;
             if (sec != null && sec.contains("set-slots")) {
                 List<Integer> cfg = sec.getIntegerList("set-slots");
                 if (!cfg.isEmpty()) slots = cfg;
             }
             return new ArmoryGui(
-                sec != null ? sec.getString("title", "&5Armory") : "&5Armory",
+                str(sec, "title", "&5Armory"),
                 sec != null ? sec.getInt("info-slot", 4) : 4,
                 sec != null ? sec.getInt("close-slot", 49) : 49,
                 slots,
                 ButtonConfig.from(sec(sec, "filler"),
-                    Material.GRAY_STAINED_GLASS_PANE, " ", List.of()),
+                    Material.GRAY_STAINED_GLASS_PANE, " ", List.of(), formatter),
                 ButtonConfig.from(sec(sec, "no-slot-filler"),
-                    Material.BLACK_STAINED_GLASS_PANE, " ", List.of()),
+                    Material.BLACK_STAINED_GLASS_PANE, " ", List.of(), formatter),
                 ButtonConfig.from(sec(sec, "close-button"),
-                    Material.BARRIER, "&cClose", List.of()),
+                    Material.BARRIER, "&cClose", List.of(), formatter),
                 ButtonConfig.from(sec(sec, "info-item"),
-                    Material.ARMOR_STAND, "&5&lArmory", List.of("&7Slots: &f{slot_count}")),
+                    Material.ARMOR_STAND, "&5&lArmory", List.of("&7Slots: &f{slot_count}"), formatter),
                 ButtonConfig.from(sec(sec, "occupied-set"),
                     Material.IRON_CHESTPLATE, "&b{set_name}",
                     List.of("&eShift-click &7to equip (swap current gear to inventory)",
-                            "&fLeft-click &7to overwrite &8(click twice to confirm)")),
+                        "&fLeft-click &7to overwrite &8(click twice to confirm)"), formatter),
                 ButtonConfig.from(sec(sec, "empty-set"),
                     Material.GRAY_WOOL, "&7Empty Slot {set_index}",
-                    List.of("&eLeft-click &7to save current gear (removes from you)"))
+                    List.of("&eLeft-click &7to save current gear (removes from you)"), formatter),
+                formatter
             );
         }
     }
 
-    // ──────────── BankDialogSettings ────────────
-
     public static final class BankDialogSettings {
-
         public final String title;
         public final String walletLine;
         public final String balanceLine;
@@ -240,63 +297,104 @@ public final class GuiSettings {
         public final String withdrawLabel;
         public final String upgradesLabel;
         public final String closeLabel;
+        public final String backLabel;
+        public final String confirmLabel;
+        public final String customAmountLabel;
+        public final String depositTitle;
+        public final String withdrawTitle;
+        public final String remainingCapLine;
+        public final String presetAllLabel;
+        public final String upgradesTitle;
+        public final String upgradesLegend;
+        public final String upgradesEmpty;
+        public final String upgradesOwnedLabel;
+        public final String upgradesAvailableLabel;
+        public final String upgradesLockedLabel;
+        public final String upgradesOwnedTooltip;
+        public final String upgradesMissingRequirementLine;
+        public final String upgradesCostLine;
+        private final TextFormatter formatter;
 
         public BankDialogSettings(
-            String title, String walletLine, String balanceLine, String interestLine,
-            String depositLabel, String withdrawLabel, String upgradesLabel, String closeLabel
+            ConfigurationSection sec,
+            TextFormatter formatter
         ) {
-            this.title = title;
-            this.walletLine = walletLine;
-            this.balanceLine = balanceLine;
-            this.interestLine = interestLine;
-            this.depositLabel = depositLabel;
-            this.withdrawLabel = withdrawLabel;
-            this.upgradesLabel = upgradesLabel;
-            this.closeLabel = closeLabel;
+            this.title = str(sec, "title", "Bank");
+            this.walletLine = str(sec, "wallet-line", "Wallet: {wallet}");
+            this.balanceLine = str(sec, "balance-line", "Bank: {balance} / {cap}");
+            this.interestLine = str(sec, "interest-line", "Interest: {rate}% daily  |  Streak: {streak} days");
+            this.depositLabel = str(sec, "deposit-label", "Deposit");
+            this.withdrawLabel = str(sec, "withdraw-label", "Withdraw");
+            this.upgradesLabel = str(sec, "upgrades-label", "Upgrades");
+            this.closeLabel = str(sec, "close-label", "Close");
+            this.backLabel = str(sec, "back-label", "<- Back");
+            this.confirmLabel = str(sec, "confirm-label", "Confirm");
+            this.customAmountLabel = str(sec, "custom-amount-label", "Custom Amount");
+            this.depositTitle = str(sec, "deposit-title", "Deposit");
+            this.withdrawTitle = str(sec, "withdraw-title", "Withdraw");
+            this.remainingCapLine = str(sec, "remaining-cap-line", "Remaining cap: {remaining}");
+            this.presetAllLabel = str(sec, "preset-all-label", "All");
+            this.upgradesTitle = str(sec, "upgrades-title", "Upgrades");
+            this.upgradesLegend = str(sec, "upgrades-legend", "owned = owned   available = available   locked = requirements not met");
+            this.upgradesEmpty = str(sec, "upgrades-empty", "No upgrades configured.");
+            this.upgradesOwnedLabel = str(sec, "upgrades-owned-label", "&7[owned] {name}");
+            this.upgradesAvailableLabel = str(sec, "upgrades-available-label", "&a[available] {name}");
+            this.upgradesLockedLabel = str(sec, "upgrades-locked-label", "&c[locked] {name}");
+            this.upgradesOwnedTooltip = str(sec, "upgrades-owned-tooltip", "&7Already owned");
+            this.upgradesMissingRequirementLine = str(sec, "upgrades-missing-requirement-line", "&c- {requirement}");
+            this.upgradesCostLine = str(sec, "upgrades-cost-line", "{requirement}");
+            this.formatter = formatter;
         }
 
-        public String formatWallet(String wallet) {
-            return replace(walletLine, Map.of("wallet", wallet));
+        public static BankDialogSettings from(ConfigurationSection sec, TextFormatter formatter) {
+            return new BankDialogSettings(sec, formatter);
         }
 
-        public String formatBalance(String balance, String cap) {
-            return replace(balanceLine, Map.of("balance", balance, "cap", cap));
+        public Component component(Player viewer, String template, Map<String, String> vars) {
+            return formatter.component(viewer, template, vars);
         }
 
-        public String formatInterest(String rate, String streak) {
-            return replace(interestLine, Map.of("rate", rate, "streak", streak));
+        public String formatWallet(Player viewer, String wallet) {
+            return formatter.render(viewer, walletLine, Map.of("wallet", wallet));
         }
 
-        public static BankDialogSettings from(ConfigurationSection sec) {
-            return new BankDialogSettings(
-                str(sec, "title",          "Bank"),
-                str(sec, "wallet-line",    "Wallet: {wallet}"),
-                str(sec, "balance-line",   "Bank: {balance} / {cap}"),
-                str(sec, "interest-line",  "Interest: {rate}% daily  |  Streak: {streak} days"),
-                str(sec, "deposit-label",  "Deposit"),
-                str(sec, "withdraw-label", "Withdraw"),
-                str(sec, "upgrades-label", "Upgrades"),
-                str(sec, "close-label",    "Close")
-            );
+        public String formatBalance(Player viewer, String balance, String cap) {
+            return formatter.render(viewer, balanceLine, Map.of("balance", balance, "cap", cap));
         }
 
-        private static String str(ConfigurationSection sec, String key, String def) {
-            return sec != null ? sec.getString(key, def) : def;
+        public String formatInterest(Player viewer, String rate, String streak) {
+            return formatter.render(viewer, interestLine, Map.of("rate", rate, "streak", streak));
         }
     }
 
-    // ──────────── Utilities ────────────
+    public static final class VaultDialogSettings {
+        public final String title;
+        public final String bankLabel;
+        public final String storageLabel;
+        public final String armoryLabel;
+        public final String closeLabel;
+        private final TextFormatter formatter;
 
-    static String replace(String text, Map<String, String> vars) {
-        String result = text;
-        for (var entry : vars.entrySet()) {
-            result = result.replace("{" + entry.getKey() + "}", entry.getValue());
+        private VaultDialogSettings(ConfigurationSection sec, TextFormatter formatter) {
+            this.title = str(sec, "title", "HavenVault");
+            this.bankLabel = str(sec, "bank-label", "Bank");
+            this.storageLabel = str(sec, "storage-label", "Storage");
+            this.armoryLabel = str(sec, "armory-label", "Armory");
+            this.closeLabel = str(sec, "close-label", "Close");
+            this.formatter = formatter;
         }
-        return result;
+
+        public static VaultDialogSettings from(ConfigurationSection sec, TextFormatter formatter) {
+            return new VaultDialogSettings(sec, formatter);
+        }
+
+        public Component component(Player viewer, String template) {
+            return formatter.component(viewer, template, Map.of());
+        }
     }
 
-    static String color(String text) {
-        return ChatColor.translateAlternateColorCodes('&', text);
+    private static String str(ConfigurationSection sec, String key, String def) {
+        return sec != null ? sec.getString(key, def) : def;
     }
 
     private static ConfigurationSection sec(ConfigurationSection parent, String key) {

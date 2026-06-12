@@ -13,9 +13,12 @@ import dev.invisiblespiders.havenvault.api.model.ArmorySetView;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
+import dev.invisiblespiders.havenvault.plugin.text.TextFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
@@ -44,7 +47,8 @@ class ArmoryCommandTest {
         command = new ArmoryCommand(
             armoryService,
             () -> new ArmoryItemValidator(false, false),
-            () -> null
+            () -> null,
+            new Messages(YamlConfiguration::new, TextFormatter.noop())
         );
     }
 

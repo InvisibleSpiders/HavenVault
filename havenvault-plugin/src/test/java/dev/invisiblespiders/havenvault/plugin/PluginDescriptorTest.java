@@ -23,6 +23,7 @@ class PluginDescriptorTest {
         assertThat(plugin.getString("main"))
             .isEqualTo("dev.invisiblespiders.havenvault.plugin.HavenVaultPlugin");
         assertThat(plugin.getStringList("depend")).containsExactly("HavenCore");
+        assertThat(plugin.getStringList("softdepend")).containsExactly("PlaceholderAPI");
 
         assertCommand(plugin, "hvault", "havenvault");
         assertCommandPermission(plugin, "hvault", "havenvault.use");

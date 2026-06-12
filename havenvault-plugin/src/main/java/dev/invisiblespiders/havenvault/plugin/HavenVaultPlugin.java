@@ -37,6 +37,8 @@ import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.suite.VaultSuiteEntry;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
+import dev.invisiblespiders.havenvault.plugin.text.TextFormatter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -125,7 +127,9 @@ public final class HavenVaultPlugin extends JavaPlugin {
             getDataFolder().toPath().resolve("messages.yml").toFile());
         YamlConfiguration guiConfig = YamlConfiguration.loadConfiguration(
             getDataFolder().toPath().resolve("gui.yml").toFile());
-        GuiSettings gui = GuiSettings.from(guiConfig);
+        TextFormatter textFormatter = new TextFormatter();
+        Messages messagesService = new Messages(messagesRef::get, textFormatter);
+        GuiSettings gui = GuiSettings.from(guiConfig, textFormatter);
 
         messagesRef.set(messages);
         guiRef.set(gui);
@@ -138,7 +142,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
                 "admin.config-updated",
                 "&6[HavenVault] &eNew config entries were added. Review config.yml, messages.yml, and gui.yml.");
             getServer().getPluginManager().registerEvents(
-                new ConfigUpdateNotifier(notifyMsg), this);
+                new ConfigUpdateNotifier(messagesService), this);
             getLogger().info("New default config entries detected — admin notification queued.");
         }
 
@@ -153,37 +157,39 @@ public final class HavenVaultPlugin extends JavaPlugin {
         }
 
         getServer().getPluginManager().registerEvents(
-            new StorageMenuListener(storageService, () -> guiRef.get().storage, blacklistRef::get), this);
+            new StorageMenuListener(storageService, () -> guiRef.get().storage, blacklistRef::get, messagesService), this);
         getServer().getPluginManager().registerEvents(
-            new BankLoginListener(bankService, messagesRef::get), this);
+            new BankLoginListener(bankService, messagesService), this);
         getServer().getPluginManager().registerEvents(
-            new ArmoryMenuListener(armoryService, validatorRef::get, () -> guiRef.get().armory), this);
+            new ArmoryMenuListener(armoryService, validatorRef::get, () -> guiRef.get().armory, messagesService), this);
 
         BackupManager backupManager = createBackupManager(storageRepository, bankRepository, armoryRepository);
         VaultCommand vaultCommand = new VaultCommand(
-            this, backupManager, storageService, bankService, armoryService, upgradeRegistryRef::get, this::resolvePlayer);
+            this, backupManager, storageService, bankService, armoryService, upgradeRegistryRef::get,
+            () -> guiRef.get().vaultDialog, this::resolvePlayer, messagesService);
 
         Objects.requireNonNull(getCommand("hvault"), "hvault command not in plugin.yml")
             .setExecutor(vaultCommand);
         Objects.requireNonNull(getCommand("hvault")).setTabCompleter(vaultCommand);
         Objects.requireNonNull(getCommand("storage"), "storage command not in plugin.yml")
-            .setExecutor(new StorageCommand(storageService, () -> guiRef.get().storage));
+            .setExecutor(new StorageCommand(storageService, () -> guiRef.get().storage, messagesService));
         Objects.requireNonNull(getCommand("deposit"), "deposit command not in plugin.yml")
-            .setExecutor(new DepositCommand(storageService, blacklistRef::get));
+            .setExecutor(new DepositCommand(storageService, blacklistRef::get, messagesService));
 
         BankCommand bankCommand = new BankCommand(bankService, storageService, economyService,
-            upgradeRegistryRef::get, () -> guiRef.get().bankDialog);
+            upgradeRegistryRef::get, () -> guiRef.get().bankDialog, messagesService);
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
 
         UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService,
-            upgradeRegistryRef::get, () -> guiRef.get().bankDialog);
+            upgradeRegistryRef::get, () -> guiRef.get().bankDialog, messagesService);
         Objects.requireNonNull(getCommand("upgrades"), "upgrades command not in plugin.yml")
             .setExecutor(upgradesCommand);
         Objects.requireNonNull(getCommand("upgrades")).setTabCompleter(upgradesCommand);
 
-        ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, validatorRef::get, () -> guiRef.get().armory);
+        ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, validatorRef::get,
+            () -> guiRef.get().armory, messagesService);
         Objects.requireNonNull(getCommand("armory"), "armory command not in plugin.yml")
             .setExecutor(armoryCommand);
         Objects.requireNonNull(getCommand("armory")).setTabCompleter(armoryCommand);

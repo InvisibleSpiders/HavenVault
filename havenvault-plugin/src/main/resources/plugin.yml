@@ -6,6 +6,8 @@ authors:
   - InvisibleSpiders
 depend:
   - HavenCore
+softdepend:
+  - PlaceholderAPI
 commands:
   hvault:
     description: Opens the HavenVault navigation menu.

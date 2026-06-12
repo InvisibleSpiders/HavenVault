@@ -1,6 +1,6 @@
 package dev.invisiblespiders.havenvault.plugin;
 
-import org.bukkit.ChatColor;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -14,11 +14,11 @@ import org.bukkit.event.player.PlayerJoinEvent;
  */
 final class ConfigUpdateNotifier implements Listener {
 
-    private final String message;
+    private final Messages messages;
     private boolean sent = false;
 
-    ConfigUpdateNotifier(String message) {
-        this.message = ChatColor.translateAlternateColorCodes('&', message);
+    ConfigUpdateNotifier(Messages messages) {
+        this.messages = messages;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -26,7 +26,8 @@ final class ConfigUpdateNotifier implements Listener {
         if (sent) return;
         Player player = event.getPlayer();
         if (player.hasPermission("havenvault.admin")) {
-            player.sendMessage(message);
+            messages.send(player, "admin.config-updated",
+                "&6[HavenVault] &eNew configuration entries were added on this update. Review config.yml, messages.yml, and gui.yml for new options.");
             sent = true;
             HandlerList.unregisterAll(this);
         }

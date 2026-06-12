@@ -7,6 +7,7 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -18,6 +19,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -35,10 +37,11 @@ public final class BankWithdrawDialog {
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
         UpgradeRegistry upgradeRegistry,
-        GuiSettings.BankDialogSettings settings
+        GuiSettings.BankDialogSettings settings,
+        Messages messages
     ) {
         if (economy == null) {
-            player.sendMessage(Component.text("Economy is unavailable.", NamedTextColor.RED));
+            messages.sendComponent(player, "bank.economy-unavailable", "&cEconomy is unavailable.");
             return;
         }
 
@@ -53,42 +56,42 @@ public final class BankWithdrawDialog {
             .lifetime(Duration.ofMinutes(10))
             .build();
 
-        ActionButton btn10  = presetBtn("10%",  pct(bankBal, 10),  bankService, storageService, economy, upgradeRegistry, settings, opts);
-        ActionButton btn25  = presetBtn("25%",  pct(bankBal, 25),  bankService, storageService, economy, upgradeRegistry, settings, opts);
-        ActionButton btn50  = presetBtn("50%",  pct(bankBal, 50),  bankService, storageService, economy, upgradeRegistry, settings, opts);
-        ActionButton btnAll = presetBtn("All",  bankBal,           bankService, storageService, economy, upgradeRegistry, settings, opts);
+        ActionButton btn10  = presetBtn(player, "10%", pct(bankBal, 10), bankService, storageService, economy, upgradeRegistry, settings, messages, opts);
+        ActionButton btn25  = presetBtn(player, "25%", pct(bankBal, 25), bankService, storageService, economy, upgradeRegistry, settings, messages, opts);
+        ActionButton btn50  = presetBtn(player, "50%", pct(bankBal, 50), bankService, storageService, economy, upgradeRegistry, settings, messages, opts);
+        ActionButton btnAll = presetBtn(player, settings.presetAllLabel, bankBal, bankService, storageService, economy, upgradeRegistry, settings, messages, opts);
 
-        ActionButton confirmBtn = ActionButton.builder(Component.text("Confirm ↵").color(NamedTextColor.GOLD))
+        ActionButton confirmBtn = ActionButton.builder(settings.component(player, settings.confirmLabel, Map.of()).color(NamedTextColor.GOLD))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 String raw = view.getText(AMOUNT_KEY);
-                BigDecimal amount = BankDepositDialog.parseAmount(p, raw);
+                BigDecimal amount = BankDepositDialog.parseAmount(p, raw, messages);
                 if (amount == null) {
-                    BankWithdrawDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings);
+                    BankWithdrawDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings, messages);
                     return;
                 }
-                doWithdraw(p, amount, bankService, storageService, economy, upgradeRegistry, settings);
+                doWithdraw(p, amount, bankService, storageService, economy, upgradeRegistry, settings, messages);
             }, unlimitedOpts))
             .build();
 
-        ActionButton backBtn = ActionButton.builder(Component.text("← Back"))
+        ActionButton backBtn = ActionButton.builder(settings.component(player, settings.backLabel, Map.of()))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
-                BankDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings);
+                BankDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings, messages);
             }, opts))
             .build();
 
         Dialog dialog = Dialog.create(factory ->
             factory.empty()
-                .base(DialogBase.builder(Component.text("Withdraw"))
+                .base(DialogBase.builder(settings.component(player, settings.withdrawTitle, Map.of()))
                     .body(List.of(
-                        DialogBody.plainMessage(Component.text(
-                            "Bank: " + economy.format(bankBal.doubleValue())
-                            + " / " + economy.format(cap.doubleValue()))),
-                        DialogBody.plainMessage(Component.text("Wallet: " + walletStr))
+                        DialogBody.plainMessage(settings.component(player, settings.balanceLine,
+                            Map.of("balance", economy.format(bankBal.doubleValue()), "cap", economy.format(cap.doubleValue())))),
+                        DialogBody.plainMessage(settings.component(player, settings.walletLine,
+                            Map.of("wallet", walletStr)))
                     ))
                     .inputs(List.of(
-                        DialogInput.text(AMOUNT_KEY, Component.text("Custom Amount"))
+                        DialogInput.text(AMOUNT_KEY, settings.component(player, settings.customAmountLabel, Map.of()))
                             .maxLength(20)
                             .build()
                     ))
@@ -102,21 +105,23 @@ public final class BankWithdrawDialog {
     }
 
     private static ActionButton presetBtn(
+        Player player,
         String label, BigDecimal amount,
         HavenVaultBankService bankService, HavenVaultStorageService storageService,
         HavenEconomyService economy, UpgradeRegistry upgradeRegistry,
         GuiSettings.BankDialogSettings settings,
+        Messages messages,
         ClickCallback.Options opts
     ) {
-        return ActionButton.builder(Component.text(label).color(NamedTextColor.GOLD))
+        return ActionButton.builder(settings.component(player, label, Map.of()).color(NamedTextColor.GOLD))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                    p.sendMessage(Component.text("Nothing to withdraw.", NamedTextColor.RED));
-                    BankDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings);
+                    messages.sendComponent(p, "bank.withdraw-nothing", "&cNothing to withdraw.");
+                    BankDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings, messages);
                     return;
                 }
-                doWithdraw(p, amount, bankService, storageService, economy, upgradeRegistry, settings);
+                doWithdraw(p, amount, bankService, storageService, economy, upgradeRegistry, settings, messages);
             }, opts))
             .build();
     }
@@ -125,19 +130,21 @@ public final class BankWithdrawDialog {
         Player player, BigDecimal amount,
         HavenVaultBankService bankService, HavenVaultStorageService storageService,
         HavenEconomyService economy, UpgradeRegistry upgradeRegistry,
-        GuiSettings.BankDialogSettings settings
+        GuiSettings.BankDialogSettings settings,
+        Messages messages
     ) {
         VaultResult<BankAccountView> result = bankService.withdraw(player.getUniqueId(), amount);
         if (result.succeeded()) {
             result.value().ifPresent(acc ->
-                player.sendMessage(Component.text(
-                    "Withdrew " + economy.format(amount.doubleValue())
-                    + ". Bank: " + economy.format(acc.balance().doubleValue()),
-                    NamedTextColor.GREEN)));
+                messages.sendComponent(player, "bank.withdraw-success",
+                    "&aWithdrew &f{amount}&a. Bank balance: &f{balance}",
+                    Map.of("amount", economy.format(amount.doubleValue()),
+                        "balance", economy.format(acc.balance().doubleValue()))));
         } else {
-            player.sendMessage(Component.text("Withdrawal failed: " + result.message(), NamedTextColor.RED));
+            messages.sendComponent(player, "bank.withdraw-failed", "&cWithdrawal failed: {reason}",
+                Map.of("reason", result.message()));
         }
-        BankDialog.show(player, bankService, storageService, economy, upgradeRegistry, settings);
+        BankDialog.show(player, bankService, storageService, economy, upgradeRegistry, settings, messages);
     }
 
     private static BigDecimal pct(BigDecimal base, int percent) {

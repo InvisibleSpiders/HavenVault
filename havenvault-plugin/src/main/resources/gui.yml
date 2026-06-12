@@ -4,6 +4,9 @@
 #   storage: {page}, {total_pages}, {slot_index}, {quantity}, {capacity}, {item_name}
 #   armory:  {slot_count}, {set_name}, {set_index}
 #   bank dialog: {wallet}, {balance}, {cap}, {rate}, {streak}
+# PlaceholderAPI:
+#   Any PlaceholderAPI token such as %player_name% can be used in GUI titles,
+#   item names, lore, and dialog text when PlaceholderAPI is installed.
 #
 # Optional per-button properties (omit to use defaults):
 #   custom-model-data: <int>   resource-pack model override (0 = unset)
@@ -89,6 +92,13 @@ gui:
         - "&eLeft-click &7to save current gear (removes from you)"
 
   dialogs:
+    vault:
+      title: "HavenVault"
+      bank-label: "Bank"
+      storage-label: "Storage"
+      armory-label: "Armory"
+      close-label: "Close"
+
     bank:
       title: "Bank"
       wallet-line: "Wallet: {wallet}"
@@ -98,3 +108,19 @@ gui:
       withdraw-label: "Withdraw"
       upgrades-label: "Upgrades"
       close-label: "Close"
+      back-label: "<- Back"
+      confirm-label: "Confirm"
+      custom-amount-label: "Custom Amount"
+      deposit-title: "Deposit"
+      withdraw-title: "Withdraw"
+      remaining-cap-line: "Remaining cap: {remaining}"
+      preset-all-label: "All"
+      upgrades-title: "Upgrades"
+      upgrades-legend: "&7owned = owned   available = available   locked = requirements not met"
+      upgrades-empty: "No upgrades configured."
+      upgrades-owned-label: "&7[owned] {name}"
+      upgrades-available-label: "&a[available] {name}"
+      upgrades-locked-label: "&c[locked] {name}"
+      upgrades-owned-tooltip: "&7Already owned"
+      upgrades-missing-requirement-line: "&c- {requirement}"
+      upgrades-cost-line: "{requirement}"

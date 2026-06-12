@@ -6,6 +6,7 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.dialog.UpgradesDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -22,28 +23,31 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
     private final HavenEconomyService economy;
     private final Supplier<UpgradeRegistry> upgradeRegistry;
     private final Supplier<GuiSettings.BankDialogSettings> dialogSettings;
+    private final Messages messages;
 
     public UpgradesCommand(
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
         Supplier<UpgradeRegistry> upgradeRegistry,
-        Supplier<GuiSettings.BankDialogSettings> dialogSettings
+        Supplier<GuiSettings.BankDialogSettings> dialogSettings,
+        Messages messages
     ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
         this.economy = economy;
         this.upgradeRegistry = Objects.requireNonNull(upgradeRegistry, "upgradeRegistry");
         this.dialogSettings = Objects.requireNonNull(dialogSettings, "dialogSettings");
+        this.messages = Objects.requireNonNull(messages, "messages");
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cPlayers only.");
+            messages.send(sender, "player.players-only", "&cPlayers only.");
             return true;
         }
-        UpgradesDialog.show(player, bankService, storageService, economy, upgradeRegistry.get(), dialogSettings.get());
+        UpgradesDialog.show(player, bankService, storageService, economy, upgradeRegistry.get(), dialogSettings.get(), messages);
         return true;
     }
 
