@@ -24,6 +24,18 @@ This design covers:
 
 This design does not implement a full scripting language. Event behavior is configured through explicit action types, placeholder-expanded text, and console commands where appropriate.
 
+## Configurability
+
+All player-facing server-bank text must be configurable through the same file split used by the existing plugin:
+
+- `messages.yml` owns chat messages, command feedback, failure reasons, vote announcements, reward-claim messages, and admin command responses.
+- `gui.yml` owns dialog titles, button labels, button tooltips, body lines, list formats, history row formats, vote layouts, server-bank UI lines, reward-claim UI lines, and admin dialog layouts.
+- `config.yml` owns behavior, amounts, thresholds, timing, target selection, event definitions, action definitions, reward expiration, and permissions-related feature toggles.
+
+No new player-facing server-bank text should be hard coded when it can reasonably be configured. Defaults should be useful out of the box, but server owners should be able to rename buttons, rewrite descriptions, reorder displayed sections where the Paper dialog API allows it, and change list row formats without editing code.
+
+All new server-bank messages and GUI text support HavenVault internal placeholders such as `{event}`, `{cost}`, `{server_bank_balance}`, `{yes_votes}`, `{no_votes}`, `{reroll_votes}`, `{player}`, `{reward}`, `{expires}`, and `{milestone}` where relevant. PlaceholderAPI placeholders should also work in these text surfaces when PlaceholderAPI is installed.
+
 ## Ledger Model
 
 The server bank has one internal ledger balance owned by HavenVault. Player deposits are permanent donations by default.
