@@ -465,6 +465,7 @@ public final class GuiSettings {
 
     public static final class ServerBankDialogSettings {
         public final String title;
+        public final String walletBalanceLine;
         public final String bankBalanceLine;
         public final String serverBalanceLine;
         public final String nextMilestoneLine;
@@ -482,6 +483,7 @@ public final class GuiSettings {
 
         private ServerBankDialogSettings(ConfigurationSection sec, TextFormatter formatter) {
             this.title = str(sec, "title", "Server Bank");
+            this.walletBalanceLine = str(sec, "wallet-balance-line", "Wallet: {wallet}");
             this.bankBalanceLine = str(sec, "bank-balance-line", "Your bank: {bank_balance}");
             this.serverBalanceLine = str(sec, "server-balance-line", "Server bank: {server_bank}");
             this.nextMilestoneLine = str(sec, "next-milestone-line", "Next: {next_milestone} ({remaining} remaining)");

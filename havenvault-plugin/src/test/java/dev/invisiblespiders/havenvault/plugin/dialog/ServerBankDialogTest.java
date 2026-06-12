@@ -20,4 +20,22 @@ class ServerBankDialogTest {
             Optional.of(new BigDecimal("500.00"))
         )).contains(new BigDecimal("500.00"));
     }
+
+    @Test
+    void walletFundedDialogUsesWalletBalanceForPresetAmounts() {
+        assertThat(ServerBankDialog.availableDonationBalance(
+            ServerBankDialog.FundingSource.WALLET,
+            BigDecimal.ZERO,
+            new BigDecimal("100.00")
+        )).isEqualByComparingTo(new BigDecimal("100.00"));
+    }
+
+    @Test
+    void bankFundedDialogUsesBankBalanceForPresetAmounts() {
+        assertThat(ServerBankDialog.availableDonationBalance(
+            ServerBankDialog.FundingSource.BANK,
+            new BigDecimal("25.00"),
+            new BigDecimal("100.00")
+        )).isEqualByComparingTo(new BigDecimal("25.00"));
+    }
 }

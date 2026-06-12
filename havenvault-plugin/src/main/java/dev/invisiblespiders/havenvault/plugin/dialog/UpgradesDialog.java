@@ -10,6 +10,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -30,6 +31,7 @@ public final class UpgradesDialog {
 
     enum UpgradeAction {
         CONFIRM,
+        EXPLAIN_LOCKED,
         DISABLED
     }
 
@@ -41,6 +43,22 @@ public final class UpgradesDialog {
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
         GuiSettings.BankDialogSettings settings,
+        Messages messages
+    ) {
+        show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
+            null, settings, null, messages);
+    }
+
+    public static void show(
+        Player player,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        ServerBankService serverBankService,
+        GuiSettings.BankDialogSettings settings,
+        GuiSettings.ServerBankDialogSettings serverBankSettings,
         Messages messages
     ) {
         List<String> purchased = bankService.purchasedUpgrades(player.getUniqueId());
@@ -69,7 +87,11 @@ public final class UpgradesDialog {
                     if (!(audience instanceof Player p)) return;
                     if (action == UpgradeAction.CONFIRM) {
                         showConfirm(p, defId, bankService, storageService, economy, moneyFormatter,
-                            upgradeRegistry, settings, messages);
+                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                    } else if (action == UpgradeAction.EXPLAIN_LOCKED) {
+                        explainLocked(p, def, economy, settings, messages);
+                        UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
+                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
                     }
                 }, BankDialog.oneTimeOpts()))
                 .build());
@@ -79,7 +101,7 @@ public final class UpgradesDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, settings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -105,7 +127,8 @@ public final class UpgradesDialog {
     }
 
     static UpgradeAction actionForUpgrade(boolean owned, boolean canAfford) {
-        return !owned && canAfford ? UpgradeAction.CONFIRM : UpgradeAction.DISABLED;
+        if (owned) return UpgradeAction.DISABLED;
+        return canAfford ? UpgradeAction.CONFIRM : UpgradeAction.EXPLAIN_LOCKED;
     }
 
     private static void showConfirm(
@@ -116,7 +139,9 @@ public final class UpgradesDialog {
         HavenEconomyService economy,
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
+        ServerBankService serverBankService,
         GuiSettings.BankDialogSettings settings,
+        GuiSettings.ServerBankDialogSettings serverBankSettings,
         Messages messages
     ) {
         UpgradeDefinition def = upgradeRegistry.find(upgradeId);
@@ -131,7 +156,7 @@ public final class UpgradesDialog {
                 if (!(audience instanceof Player p)) return;
                 confirmPurchase(p, upgradeId, upgradeRegistry, bankService, storageService, economy, messages);
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, settings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -140,7 +165,7 @@ public final class UpgradesDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, settings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -166,6 +191,22 @@ public final class UpgradesDialog {
         );
 
         player.showDialog(dialog);
+    }
+
+    private static void explainLocked(
+        Player player,
+        UpgradeDefinition def,
+        HavenEconomyService economy,
+        GuiSettings.BankDialogSettings settings,
+        Messages messages
+    ) {
+        String missing = String.join(", ", def.requirements().stream()
+            .filter(requirement -> !requirement.isMet(player, economy))
+            .map(UpgradeRequirement::describe)
+            .toList());
+        if (missing.isBlank()) missing = def.displayName();
+        messages.sendComponent(player, "upgrades.requirement-not-met", "&cRequirement not met: {requirement}",
+            Map.of("requirement", missing));
     }
 
     private static String requirementsText(UpgradeDefinition def) {

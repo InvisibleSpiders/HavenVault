@@ -36,7 +36,7 @@ class UpgradesDialogTest {
         assertThat(UpgradesDialog.actionForUpgrade(true, true))
             .isEqualTo(UpgradesDialog.UpgradeAction.DISABLED);
         assertThat(UpgradesDialog.actionForUpgrade(false, false))
-            .isEqualTo(UpgradesDialog.UpgradeAction.DISABLED);
+            .isEqualTo(UpgradesDialog.UpgradeAction.EXPLAIN_LOCKED);
     }
 
     @Test

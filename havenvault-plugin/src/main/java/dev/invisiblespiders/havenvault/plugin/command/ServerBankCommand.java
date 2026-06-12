@@ -85,7 +85,8 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
                 && bankDialogSettings != null
                 && serverBankDialogSettings != null) {
                 ServerBankDialog.show(player, bankService, storageService, economy, serverBankService, moneyFormatter,
-                    upgradeRegistry.get(), bankDialogSettings.get(), serverBankDialogSettings.get(), messages);
+                    upgradeRegistry.get(), bankDialogSettings.get(), serverBankDialogSettings.get(),
+                    ServerBankDialog.FundingSource.WALLET, messages);
             } else {
                 handleBalance(sender);
             }

@@ -58,6 +58,6 @@ class BankCommandTest {
 
         command.onCommand(player, mock(Command.class), "bank", new String[] {"balance"});
 
-        verify(player).sendMessage("$12.50|12.50|$1,000.00|1000.00");
+        verify(player).sendMessage("12.50|12.50|1,000.00|1000.00");
     }
 }

@@ -10,15 +10,11 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 public final class MoneyFormatter {
 
-    private static final String DEFAULT_PATTERN = "$#,##0.00";
+    private static final String DEFAULT_PATTERN = "#,##0.00";
 
-    private final HavenEconomyService economy;
-    private final boolean useEconomyFormat;
     private final DecimalFormat fallbackFormat;
 
     private MoneyFormatter(HavenEconomyService economy, boolean useEconomyFormat, String fallbackPattern) {
-        this.economy = economy;
-        this.useEconomyFormat = useEconomyFormat;
         this.fallbackFormat = new DecimalFormat(
             fallbackPattern == null || fallbackPattern.isBlank() ? DEFAULT_PATTERN : fallbackPattern,
             DecimalFormatSymbols.getInstance(Locale.US)
@@ -39,16 +35,6 @@ public final class MoneyFormatter {
 
     public String format(BigDecimal amount) {
         BigDecimal safeAmount = amount == null ? BigDecimal.ZERO : amount;
-        if (useEconomyFormat && economy != null) {
-            try {
-                String formatted = economy.format(safeAmount.doubleValue());
-                if (formatted != null && !formatted.isBlank()) {
-                    return formatted;
-                }
-            } catch (RuntimeException ignored) {
-                // Fall through to the local pattern if the economy formatter is unavailable.
-            }
-        }
         return fallbackFormat.format(safeAmount);
     }
 
