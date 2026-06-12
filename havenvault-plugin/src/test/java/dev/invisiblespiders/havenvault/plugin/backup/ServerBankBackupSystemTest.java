@@ -1,0 +1,60 @@
+package dev.invisiblespiders.havenvault.plugin.backup;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankRepository;
+import dev.invisiblespiders.havenvault.plugin.persistence.support.DriverManagerDataSource;
+import java.io.InputStreamReader;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.Statement;
+import java.util.UUID;
+import java.util.zip.GZIPInputStream;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ServerBankBackupSystemTest {
+    private static final Path MIGRATION = Path.of(
+        "src/main/resources/db/havenvault/V5__server_bank_foundation.sql"
+    );
+
+    @TempDir
+    private Path tempDir;
+
+    @Test
+    void exportWritesBalanceAndTransactions() throws Exception {
+        DataSource dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("server-bank.db"));
+        try (Connection c = dataSource.getConnection(); Statement s = c.createStatement()) {
+            s.executeUpdate(Files.readString(MIGRATION));
+        }
+        ServerBankRepository repository = new ServerBankRepository(dataSource);
+        repository.recordDonation(
+            UUID.fromString("00000000-0000-0000-0000-000000000303"),
+            "SpiderFriend",
+            new BigDecimal("45.00"),
+            "test"
+        );
+        Path output = tempDir.resolve("server-bank.json.gz");
+
+        new ServerBankBackupSystem(repository).export(output);
+
+        String json;
+        try (GZIPInputStream gzip = new GZIPInputStream(Files.newInputStream(output));
+             InputStreamReader reader = new InputStreamReader(gzip, StandardCharsets.UTF_8)) {
+            StringBuilder builder = new StringBuilder();
+            char[] buffer = new char[1024];
+            int read;
+            while ((read = reader.read(buffer)) != -1) {
+                builder.append(buffer, 0, read);
+            }
+            json = builder.toString();
+        }
+        assertThat(json).contains("\"balance\":\"45.00\"");
+        assertThat(json).contains("\"type\":\"PLAYER_DONATION\"");
+        assertThat(json).contains("\"playerName\":\"SpiderFriend\"");
+    }
+}
