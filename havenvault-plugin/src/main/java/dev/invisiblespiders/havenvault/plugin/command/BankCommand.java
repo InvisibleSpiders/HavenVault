@@ -9,8 +9,10 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.dialog.BankDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 import org.bukkit.command.Command;
@@ -26,43 +28,46 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
     private final HavenEconomyService economy;
     private final Supplier<UpgradeRegistry> upgradeRegistry;
     private final Supplier<GuiSettings.BankDialogSettings> dialogSettings;
+    private final Messages messages;
 
     public BankCommand(
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
         Supplier<UpgradeRegistry> upgradeRegistry,
-        Supplier<GuiSettings.BankDialogSettings> dialogSettings
+        Supplier<GuiSettings.BankDialogSettings> dialogSettings,
+        Messages messages
     ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
         this.economy = economy;
         this.upgradeRegistry = Objects.requireNonNull(upgradeRegistry, "upgradeRegistry");
         this.dialogSettings = Objects.requireNonNull(dialogSettings, "dialogSettings");
+        this.messages = Objects.requireNonNull(messages, "messages");
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cPlayers only.");
+            messages.send(sender, "player.players-only", "&cPlayers only.");
             return true;
         }
         if (args.length == 0) {
-            BankDialog.show(player, bankService, storageService, economy, upgradeRegistry.get(), dialogSettings.get());
+            BankDialog.show(player, bankService, storageService, economy, upgradeRegistry.get(), dialogSettings.get(), messages);
             return true;
         }
         switch (args[0].toLowerCase()) {
             case "deposit"  -> handleDeposit(player, args);
             case "withdraw" -> handleWithdraw(player, args);
             case "balance"  -> handleBalance(player);
-            default         -> player.sendMessage("§cUsage: /bank [deposit|withdraw|balance] [amount]");
+            default         -> messages.send(player, "bank.usage", "&cUsage: /bank [deposit|withdraw|balance] [amount]");
         }
         return true;
     }
 
     private void handleDeposit(Player player, String[] args) {
         if (args.length < 2) {
-            player.sendMessage("§cUsage: /bank deposit <amount>");
+            messages.send(player, "bank.deposit-usage", "&cUsage: /bank deposit <amount>");
             return;
         }
         BigDecimal amount = parseAmount(player, args[1]);
@@ -70,16 +75,18 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         VaultResult<BankAccountView> result = bankService.deposit(player.getUniqueId(), amount);
         if (result.succeeded()) {
             result.value().ifPresent(acc ->
-                player.sendMessage("§aDeposited §f" + amount.toPlainString()
-                    + "§a. Bank balance: §f" + acc.balance().toPlainString()));
+                messages.send(player, "bank.deposit-success",
+                    "&aDeposited &f{amount}&a. Bank balance: &f{balance}",
+                    Map.of("amount", amount.toPlainString(), "balance", acc.balance().toPlainString())));
         } else {
-            player.sendMessage("§cDeposit failed: " + result.message());
+            messages.send(player, "bank.deposit-failed", "&cDeposit failed: {reason}",
+                Map.of("reason", result.message()));
         }
     }
 
     private void handleWithdraw(Player player, String[] args) {
         if (args.length < 2) {
-            player.sendMessage("§cUsage: /bank withdraw <amount>");
+            messages.send(player, "bank.withdraw-usage", "&cUsage: /bank withdraw <amount>");
             return;
         }
         BigDecimal amount = parseAmount(player, args[1]);
@@ -87,33 +94,36 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         VaultResult<BankAccountView> result = bankService.withdraw(player.getUniqueId(), amount);
         if (result.succeeded()) {
             result.value().ifPresent(acc ->
-                player.sendMessage("§aWithdrew §f" + amount.toPlainString()
-                    + "§a. Bank balance: §f" + acc.balance().toPlainString()));
+                messages.send(player, "bank.withdraw-success",
+                    "&aWithdrew &f{amount}&a. Bank balance: &f{balance}",
+                    Map.of("amount", amount.toPlainString(), "balance", acc.balance().toPlainString())));
         } else {
             if (result.failure().filter(f -> f == VaultFailure.INSUFFICIENT_FUNDS).isPresent()) {
-                player.sendMessage("§cInsufficient bank balance.");
+                messages.send(player, "bank.insufficient-balance", "&cInsufficient bank balance.");
             } else {
-                player.sendMessage("§cWithdrawal failed: " + result.message());
+                messages.send(player, "bank.withdraw-failed", "&cWithdrawal failed: {reason}",
+                    Map.of("reason", result.message()));
             }
         }
     }
 
     private void handleBalance(Player player) {
         BankAccountView acc = bankService.account(player.getUniqueId());
-        player.sendMessage("§6Bank balance: §f" + acc.balance().toPlainString()
-            + " §7/ §f" + acc.balanceCap().toPlainString());
+        messages.send(player, "bank.balance", "&6Bank balance: &f{balance} &7/ &f{cap}",
+            Map.of("balance", acc.balance().toPlainString(), "cap", acc.balanceCap().toPlainString()));
     }
 
-    private static BigDecimal parseAmount(Player player, String raw) {
+    private BigDecimal parseAmount(Player player, String raw) {
         try {
             BigDecimal amount = new BigDecimal(raw);
             if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-                player.sendMessage("§cAmount must be positive.");
+                messages.send(player, "bank.amount-positive", "&cAmount must be positive.");
                 return null;
             }
             return amount;
         } catch (NumberFormatException e) {
-            player.sendMessage("§cInvalid amount: " + raw);
+            messages.send(player, "bank.invalid-amount", "&cInvalid amount: {amount}",
+                Map.of("amount", raw));
             return null;
         }
     }

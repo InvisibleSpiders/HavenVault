@@ -5,7 +5,9 @@ import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -17,20 +19,26 @@ public final class DepositCommand implements CommandExecutor {
 
     private final HavenVaultStorageService storageService;
     private final Supplier<ItemBlacklist> blacklist;
+    private final Messages messages;
 
-    public DepositCommand(HavenVaultStorageService storageService, Supplier<ItemBlacklist> blacklist) {
+    public DepositCommand(
+        HavenVaultStorageService storageService,
+        Supplier<ItemBlacklist> blacklist,
+        Messages messages
+    ) {
         this.storageService = storageService;
         this.blacklist = blacklist;
+        this.messages = messages;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cThis command can only be used by players.");
+            messages.send(sender, "player.players-only", "&cThis command can only be used by players.");
             return true;
         }
         if (!player.hasPermission("havenvault.storage")) {
-            player.sendMessage("§cYou do not have permission to use storage.");
+            messages.send(player, "player.no-permission", "&cYou do not have permission to use that HavenVault feature.");
             return true;
         }
         boolean claimEmpty = args.length >= 1 && args[0].equalsIgnoreCase("all");
@@ -69,11 +77,13 @@ public final class DepositCommand implements CommandExecutor {
         }
 
         if (totalDeposited > 0) {
-            player.sendMessage("§aDeposited §f" + totalDeposited + "§a item(s) into storage.");
+            messages.send(player, "storage.deposit-success", "&aDeposited &f{amount}&a item(s) into storage.",
+                Map.of("amount", String.valueOf(totalDeposited)));
         } else if (!claimEmpty && slots.stream().anyMatch(s -> s.itemFingerprint().isEmpty())) {
-            player.sendMessage("§eNo matching slots. Use §f/deposit all§e to deposit into available slots.");
+            messages.send(player, "storage.no-matching-slots",
+                "&eNo matching slots. Use &f/deposit all&e to deposit into available slots.");
         } else {
-            player.sendMessage("§eNo eligible items to deposit.");
+            messages.send(player, "storage.no-eligible-items", "&eNo eligible items to deposit.");
         }
     }
 }

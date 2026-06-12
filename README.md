@@ -6,7 +6,7 @@ HavenVault is a Paper plugin that depends on HavenCore. The current runtime regi
 
 Configuration defaults live in `havenvault-plugin/src/main/resources/config.yml`. They define safe baseline sections for virtual storage item restrictions, bank accrual timing and decimal values, armory safety checks, backup retention, and timezone/date behavior.
 
-Player and admin message keys live in `havenvault-plugin/src/main/resources/messages.yml` so future command and service work can consume stable wording without changing the descriptor surface.
+Player and admin message keys live in `havenvault-plugin/src/main/resources/messages.yml`, and GUI titles, item names, lore, and dialog labels live in `havenvault-plugin/src/main/resources/gui.yml`. Both files support HavenVault `{placeholders}`, `&` color codes, and PlaceholderAPI `%placeholders%` when PlaceholderAPI is installed.
 
 ## Build
 The project uses Gradle with Java 25.

@@ -4,6 +4,7 @@ import dev.invisiblespiders.havenvault.api.model.ArmorySetView;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,16 +28,19 @@ public final class ArmoryMenuListener implements Listener {
     private final HavenVaultArmoryService armoryService;
     private final Supplier<ArmoryItemValidator> validator;
     private final Supplier<GuiSettings.ArmoryGui> gui;
+    private final Messages messages;
     private final Map<UUID, PendingOverwrite> pendingOverwrites = new ConcurrentHashMap<>();
 
     public ArmoryMenuListener(
         HavenVaultArmoryService armoryService,
         Supplier<ArmoryItemValidator> validator,
-        Supplier<GuiSettings.ArmoryGui> gui
+        Supplier<GuiSettings.ArmoryGui> gui,
+        Messages messages
     ) {
         this.armoryService = Objects.requireNonNull(armoryService, "armoryService");
         this.validator = Objects.requireNonNull(validator, "validator");
         this.gui = Objects.requireNonNull(gui, "gui");
+        this.messages = Objects.requireNonNull(messages, "messages");
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -91,16 +95,18 @@ public final class ArmoryMenuListener implements Listener {
         ItemStack[] equipment = collectEquipment(player);
         Optional<String> error = validator.get().validate(equipment);
         if (error.isPresent()) {
-            player.sendMessage("§cCannot save: " + error.get());
+            messages.send(player, "armory.save-invalid", "&cCannot save: {reason}",
+                Map.of("reason", error.get()));
             return;
         }
         VaultResult<ArmorySetView> result = armoryService.saveSet(
             player.getUniqueId(), slotIndex, "", equipment);
         if (result.succeeded()) {
             removeEquipment(player);
-            player.sendMessage("§aArmory set saved.");
+            messages.send(player, "armory.save-success", "&aArmory set saved.");
         } else {
-            player.sendMessage("§cFailed to save: " + result.message());
+            messages.send(player, "armory.save-failed", "&cFailed to save: {reason}",
+                Map.of("reason", result.message()));
         }
     }
 
@@ -117,8 +123,8 @@ public final class ArmoryMenuListener implements Listener {
         } else {
             pendingOverwrites.put(id, new PendingOverwrite(
                 set.slotIndex(), System.currentTimeMillis() + 30_000));
-            player.sendMessage("§eSlot is occupied. §fLeft-click again within 30s to overwrite "
-                + "and return the stored set to your inventory.");
+            messages.send(player, "armory.overwrite-confirm",
+                "&eSlot is occupied. &fLeft-click again within 30s to overwrite and return the stored set to your inventory.");
         }
     }
 
@@ -134,16 +140,19 @@ public final class ArmoryMenuListener implements Listener {
         ItemStack[] equipment = collectEquipment(player);
         Optional<String> error = validator.get().validate(equipment);
         if (error.isPresent()) {
-            player.sendMessage("§cCannot save: " + error.get());
+            messages.send(player, "armory.save-invalid", "&cCannot save: {reason}",
+                Map.of("reason", error.get()));
             return;
         }
         VaultResult<ArmorySetView> result = armoryService.saveSet(
             player.getUniqueId(), slotIndex, "", equipment);
         if (result.succeeded()) {
             removeEquipment(player);
-            player.sendMessage("§aSlot overwritten. Previous set returned to your inventory.");
+            messages.send(player, "armory.overwrite-success",
+                "&aSlot overwritten. Previous set returned to your inventory.");
         } else {
-            player.sendMessage("§cFailed to save: " + result.message());
+            messages.send(player, "armory.save-failed", "&cFailed to save: {reason}",
+                Map.of("reason", result.message()));
         }
     }
 
@@ -152,7 +161,8 @@ public final class ArmoryMenuListener implements Listener {
     private void handleEquipSwap(Player player, int slotIndex) {
         VaultResult<ItemStack[]> result = armoryService.loadEquipment(player.getUniqueId(), slotIndex);
         if (!result.succeeded()) {
-            player.sendMessage("§cFailed to equip: " + result.message());
+            messages.send(player, "armory.equip-failed", "&cFailed to equip: {reason}",
+                Map.of("reason", result.message()));
             return;
         }
         ItemStack[] stored = result.value().orElse(new ItemStack[0]);
@@ -160,7 +170,7 @@ public final class ArmoryMenuListener implements Listener {
         returnEquipmentToInventory(player);
         applyEquipment(player, stored);
         armoryService.clearSet(player.getUniqueId(), slotIndex);
-        player.sendMessage("§aArmory set equipped.");
+        messages.send(player, "armory.equip-success", "&aArmory set equipped.");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

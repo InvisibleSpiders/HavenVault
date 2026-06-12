@@ -9,6 +9,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -17,6 +18,7 @@ import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
@@ -31,7 +33,8 @@ public final class UpgradesDialog {
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
         UpgradeRegistry upgradeRegistry,
-        GuiSettings.BankDialogSettings settings
+        GuiSettings.BankDialogSettings settings,
+        Messages messages
     ) {
         List<String> purchased = bankService.purchasedUpgrades(player.getUniqueId());
         List<UpgradeDefinition> upgrades = upgradeRegistry.all();
@@ -44,42 +47,41 @@ public final class UpgradesDialog {
 
             Component label;
             if (owned) {
-                label = Component.text("✔ " + def.displayName()).color(NamedTextColor.GRAY);
+                label = settings.component(player, settings.upgradesOwnedLabel, Map.of("name", def.displayName()));
             } else if (canAfford) {
-                label = Component.text("⬆ " + def.displayName()).color(NamedTextColor.GREEN);
+                label = settings.component(player, settings.upgradesAvailableLabel, Map.of("name", def.displayName()));
             } else {
-                label = Component.text("✘ " + def.displayName()).color(NamedTextColor.RED);
+                label = settings.component(player, settings.upgradesLockedLabel, Map.of("name", def.displayName()));
             }
 
             String defId = def.id();
             buttons.add(ActionButton.builder(label)
-                .tooltip(buildTooltip(def, owned, canAfford, player, economy))
+                .tooltip(buildTooltip(def, owned, canAfford, player, economy, settings))
                 .action(DialogAction.customClick((view, audience) -> {
                     if (!(audience instanceof Player p)) return;
-                    handlePurchase(p, defId, upgradeRegistry, bankService, storageService, economy);
-                    UpgradesDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings);
+                    handlePurchase(p, defId, upgradeRegistry, bankService, storageService, economy, messages);
+                    UpgradesDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings, messages);
                 }, BankDialog.oneTimeOpts()))
                 .build());
         }
 
-        ActionButton bankBtn = ActionButton.builder(Component.text("← Bank"))
+        ActionButton bankBtn = ActionButton.builder(settings.component(player, settings.backLabel, Map.of()))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
-                BankDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings);
+                BankDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings, messages);
             }, BankDialog.oneTimeOpts()))
             .build();
 
         List<DialogBody> body = new ArrayList<>();
-        body.add(DialogBody.plainMessage(Component.text(
-            "  ✔ = owned   ⬆ = available   ✘ = requirements not met"
-        ).color(NamedTextColor.GRAY)));
+        body.add(DialogBody.plainMessage(settings.component(player, settings.upgradesLegend, Map.of())
+            .color(NamedTextColor.GRAY)));
         if (upgrades.isEmpty()) {
-            body.add(DialogBody.plainMessage(Component.text("No upgrades configured.")));
+            body.add(DialogBody.plainMessage(settings.component(player, settings.upgradesEmpty, Map.of())));
         }
 
         Dialog dialog = Dialog.create(factory ->
             factory.empty()
-                .base(DialogBase.builder(Component.text("Upgrades"))
+                .base(DialogBase.builder(settings.component(player, settings.upgradesTitle, Map.of()))
                     .body(body)
                     .afterAction(DialogBase.DialogAfterAction.CLOSE)
                     .build())
@@ -93,12 +95,12 @@ public final class UpgradesDialog {
 
     private static Component buildTooltip(
         UpgradeDefinition def, boolean owned, boolean canAfford,
-        Player player, HavenEconomyService economy
+        Player player, HavenEconomyService economy, GuiSettings.BankDialogSettings settings
     ) {
         if (!def.description().isEmpty()) {
-            Component desc = Component.text(def.description());
+            Component desc = settings.component(player, def.description(), Map.of());
             if (owned) return desc.append(Component.newline())
-                .append(Component.text("Already owned", NamedTextColor.GRAY));
+                .append(settings.component(player, settings.upgradesOwnedTooltip, Map.of()));
             if (!canAfford) {
                 List<String> missing = def.requirements().stream()
                     .filter(r -> !r.isMet(player, economy))
@@ -107,13 +109,14 @@ public final class UpgradesDialog {
                 Component tip = desc;
                 for (String m : missing) {
                     tip = tip.append(Component.newline())
-                        .append(Component.text("✘ " + m, NamedTextColor.RED));
+                        .append(settings.component(player, settings.upgradesMissingRequirementLine,
+                            Map.of("requirement", m)));
                 }
                 return tip;
             }
             return desc;
         }
-        if (owned) return Component.text("Already owned", NamedTextColor.GRAY);
+        if (owned) return settings.component(player, settings.upgradesOwnedTooltip, Map.of());
         if (!canAfford) {
             List<String> missing = def.requirements().stream()
                 .filter(r -> !r.isMet(player, economy))
@@ -121,13 +124,15 @@ public final class UpgradesDialog {
                 .toList();
             Component tip = Component.empty();
             for (String m : missing) {
-                tip = tip.append(Component.text("✘ " + m, NamedTextColor.RED)).append(Component.newline());
+                tip = tip.append(settings.component(player, settings.upgradesMissingRequirementLine,
+                    Map.of("requirement", m))).append(Component.newline());
             }
             return tip;
         }
         Component costs = Component.empty();
         for (UpgradeRequirement req : def.requirements()) {
-            costs = costs.append(Component.text(req.describe())).append(Component.newline());
+            costs = costs.append(settings.component(player, settings.upgradesCostLine,
+                Map.of("requirement", req.describe()))).append(Component.newline());
         }
         return costs;
     }
@@ -137,24 +142,25 @@ public final class UpgradesDialog {
         UpgradeRegistry upgradeRegistry,
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
-        HavenEconomyService economy
+        HavenEconomyService economy,
+        Messages messages
     ) {
         UpgradeDefinition def = upgradeRegistry.find(upgradeId);
         if (def == null) {
-            player.sendMessage(Component.text("Unknown upgrade.", NamedTextColor.RED));
+            messages.sendComponent(player, "upgrades.unknown", "&cUnknown upgrade.");
             return;
         }
 
         if (bankService.purchasedUpgrades(player.getUniqueId()).contains(upgradeId)) {
-            player.sendMessage(Component.text(
-                "You already own " + def.displayName() + ".", NamedTextColor.RED));
+            messages.sendComponent(player, "upgrades.already-owned", "&cYou already own {upgrade}.",
+                Map.of("upgrade", def.displayName()));
             return;
         }
 
         for (UpgradeRequirement req : def.requirements()) {
             if (!req.isMet(player, economy)) {
-                player.sendMessage(Component.text(
-                    "Requirement not met: " + req.describe(), NamedTextColor.RED));
+                messages.sendComponent(player, "upgrades.requirement-not-met", "&cRequirement not met: {requirement}",
+                    Map.of("requirement", req.describe()));
                 return;
             }
         }
@@ -169,11 +175,11 @@ public final class UpgradesDialog {
 
         VaultResult<?> record = bankService.recordUpgrade(player.getUniqueId(), upgradeId);
         if (record.succeeded()) {
-            player.sendMessage(Component.text(
-                "Upgrade purchased: " + def.displayName(), NamedTextColor.GREEN));
+            messages.sendComponent(player, "upgrades.purchase-success", "&aUpgrade purchased: {upgrade}",
+                Map.of("upgrade", def.displayName()));
         } else {
-            player.sendMessage(Component.text(
-                "Failed to record upgrade: " + record.message(), NamedTextColor.RED));
+            messages.sendComponent(player, "upgrades.record-failed", "&cFailed to record upgrade: {reason}",
+                Map.of("reason", record.message()));
         }
     }
 }

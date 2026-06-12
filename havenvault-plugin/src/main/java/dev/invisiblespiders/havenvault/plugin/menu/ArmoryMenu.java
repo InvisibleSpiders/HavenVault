@@ -21,33 +21,33 @@ public final class ArmoryMenu {
         List<ArmorySetView> sets = armoryService.sets(player.getUniqueId());
 
         ArmoryMenuHolder holder = new ArmoryMenuHolder(player.getUniqueId());
-        Inventory inv = Bukkit.createInventory(holder, GuiSettings.ArmoryGui.INVENTORY_SIZE, gui.title);
+        Inventory inv = Bukkit.createInventory(holder, GuiSettings.ArmoryGui.INVENTORY_SIZE, gui.title(player));
         holder.setInventory(inv);
 
         for (int i = 0; i < GuiSettings.ArmoryGui.INVENTORY_SIZE; i++) {
-            inv.setItem(i, gui.filler.build());
+            inv.setItem(i, gui.filler.build(player));
         }
 
-        inv.setItem(gui.infoSlot, gui.infoItem.build(Map.of("slot_count", String.valueOf(sets.size()))));
-        inv.setItem(gui.closeSlot, gui.closeBtn.build());
+        inv.setItem(gui.infoSlot, gui.infoItem.build(player, Map.of("slot_count", String.valueOf(sets.size()))));
+        inv.setItem(gui.closeSlot, gui.closeBtn.build(player));
 
         for (int i = 0; i < gui.setSlots.size(); i++) {
             int invSlot = gui.setSlots.get(i);
             if (i < sets.size()) {
-                inv.setItem(invSlot, setItem(sets.get(i), i + 1, gui));
+                inv.setItem(invSlot, setItem(player, sets.get(i), i + 1, gui));
             } else {
-                inv.setItem(invSlot, gui.noSlotFiller.build());
+                inv.setItem(invSlot, gui.noSlotFiller.build(player));
             }
         }
 
         player.openInventory(inv);
     }
 
-    private static ItemStack setItem(ArmorySetView set, int displayIndex, GuiSettings.ArmoryGui gui) {
+    private static ItemStack setItem(Player player, ArmorySetView set, int displayIndex, GuiSettings.ArmoryGui gui) {
         if (set.occupied()) {
             String rawName = set.name().isEmpty() ? "Set " + displayIndex : set.name();
             // Build base item to get material, lore, and flags from the config template
-            ItemStack item = gui.occupiedSet.build(Map.of("set_name", ""));
+            ItemStack item = gui.occupiedSet.build(player, Map.of("set_name", ""));
             ItemMeta meta = item.getItemMeta();
             if (meta != null) {
                 // Parse the template prefix/suffix (e.g. "&b" from "&b{set_name}")
@@ -55,16 +55,16 @@ public final class ArmoryMenu {
                 int ph = template.indexOf("{set_name}");
                 String prefix = ph >= 0 ? template.substring(0, ph) : template;
                 String suffix = ph >= 0 ? template.substring(ph + "{set_name}".length()) : "";
-                Component prefixComp = LegacyComponentSerializer.legacyAmpersand().deserialize(prefix);
+                Component prefixComp = gui.component(player, prefix, Map.of());
                 Component suffixComp = suffix.isEmpty() ? Component.empty()
-                    : LegacyComponentSerializer.legacyAmpersand().deserialize(suffix);
+                    : gui.component(player, suffix, Map.of());
                 // Parse user-provided name: MiniMessage tags or legacy & codes
                 meta.displayName(prefixComp.append(parseUserName(rawName)).append(suffixComp));
                 item.setItemMeta(meta);
             }
             return item;
         }
-        return gui.emptySet.build(Map.of("set_index", String.valueOf(displayIndex)));
+        return gui.emptySet.build(player, Map.of("set_index", String.valueOf(displayIndex)));
     }
 
     private static Component parseUserName(String raw) {
