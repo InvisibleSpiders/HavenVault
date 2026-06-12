@@ -99,6 +99,7 @@ backups:
   systems:
     - storage
     - bank
+    - server-bank
     - armory
     - upgrades
 

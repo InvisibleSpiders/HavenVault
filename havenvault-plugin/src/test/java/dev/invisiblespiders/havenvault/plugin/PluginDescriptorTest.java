@@ -111,7 +111,7 @@ class PluginDescriptorTest {
         assertThat(config.getBoolean("backups.enabled")).isTrue();
         assertThat(config.getInt("backups.retain-days")).isPositive();
         assertThat(config.getStringList("backups.systems"))
-            .contains("storage", "bank", "armory", "upgrades");
+            .contains("storage", "bank", "server-bank", "armory", "upgrades");
     }
 
     @Test
