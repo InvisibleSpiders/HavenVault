@@ -5,6 +5,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,6 +64,24 @@ public final class ServerBankRepository {
         SELECT id, type, amount, balance_after, player_id, player_name, actor_name, reason, created_at
         FROM havenvault_server_bank_transactions
         ORDER BY id ASC
+        """;
+
+    private static final String FIND_TRANSACTION_BY_ID_SQL = """
+        SELECT id, type, amount, balance_after, player_id, player_name, actor_name, reason, created_at
+        FROM havenvault_server_bank_transactions
+        WHERE id = ?
+        """;
+
+    private static final String FIND_REFUND_BY_ORIGINAL_SQL = """
+        SELECT original_transaction_id, refund_transaction_id, actor_name, reason, created_at
+        FROM havenvault_server_bank_refunds
+        WHERE original_transaction_id = ?
+        """;
+
+    private static final String INSERT_REFUND_SQL = """
+        INSERT INTO havenvault_server_bank_refunds (
+            original_transaction_id, refund_transaction_id, actor_name, reason
+        ) VALUES (?, ?, ?, ?)
         """;
 
     private final DataSource dataSource;
@@ -163,6 +182,57 @@ public final class ServerBankRepository {
         return List.copyOf(transactions);
     }
 
+    public Optional<ServerBankTransactionRecord> findTransaction(long transactionId) throws SQLException {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(FIND_TRANSACTION_BY_ID_SQL)) {
+            ps.setLong(1, transactionId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return Optional.empty();
+                return Optional.of(mapTransaction(rs));
+            }
+        }
+    }
+
+    public Optional<ServerBankRefundRecord> findRefundByOriginalTransactionId(long originalTransactionId)
+        throws SQLException {
+        try (Connection conn = dataSource.getConnection()) {
+            return findRefundByOriginalTransactionIdInConnection(conn, originalTransactionId);
+        }
+    }
+
+    public ServerBankRefundRecord recordRefund(
+        ServerBankTransactionRecord original,
+        String actorName,
+        String reason
+    ) throws SQLException {
+        Objects.requireNonNull(original, "original");
+        Objects.requireNonNull(actorName, "actorName");
+        Objects.requireNonNull(reason, "reason");
+
+        ServerBankRefundRecord[] result = {null};
+        inTransaction(conn -> {
+            if (findRefundByOriginalTransactionIdInConnection(conn, original.id()).isPresent()) {
+                throw new IllegalStateException("Transaction is already refunded");
+            }
+            BigDecimal refundAmount = original.amount().negate();
+            applyBalanceDelta(conn, refundAmount);
+            ServerBankBalanceRecord balance = findBalanceInConnection(conn);
+            long refundTransactionId = insertTransaction(
+                conn,
+                ServerBankTransactionType.REFUND,
+                refundAmount,
+                balance.balance(),
+                original.playerId(),
+                original.playerName(),
+                Optional.of(actorName),
+                Optional.of(reason)
+            );
+            insertRefund(conn, original.id(), refundTransactionId, actorName, reason);
+            result[0] = findRefundByOriginalTransactionIdInConnection(conn, original.id()).orElseThrow();
+        });
+        return result[0];
+    }
+
     private ServerBankBalanceRecord recordTransaction(
         ServerBankTransactionType type,
         BigDecimal amount,
@@ -207,7 +277,7 @@ public final class ServerBankRepository {
         }
     }
 
-    private static void insertTransaction(
+    private static long insertTransaction(
         Connection conn,
         ServerBankTransactionType type,
         BigDecimal amount,
@@ -217,7 +287,7 @@ public final class ServerBankRepository {
         Optional<String> actorName,
         Optional<String> reason
     ) throws SQLException {
-        try (PreparedStatement ps = conn.prepareStatement(INSERT_TRANSACTION_SQL)) {
+        try (PreparedStatement ps = conn.prepareStatement(INSERT_TRANSACTION_SQL, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, type.name());
             ps.setBigDecimal(2, amount);
             ps.setBigDecimal(3, balanceAfter);
@@ -225,6 +295,28 @@ public final class ServerBankRepository {
             ps.setString(5, playerName.orElse(null));
             ps.setString(6, actorName.orElse(null));
             ps.setString(7, reason.orElse(null));
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (!keys.next()) {
+                    throw new SQLException("Failed to read server-bank transaction id");
+                }
+                return keys.getLong(1);
+            }
+        }
+    }
+
+    private static void insertRefund(
+        Connection conn,
+        long originalTransactionId,
+        long refundTransactionId,
+        String actorName,
+        String reason
+    ) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(INSERT_REFUND_SQL)) {
+            ps.setLong(1, originalTransactionId);
+            ps.setLong(2, refundTransactionId);
+            ps.setString(3, actorName);
+            ps.setString(4, reason);
             ps.executeUpdate();
         }
     }
@@ -280,6 +372,30 @@ public final class ServerBankRepository {
             Optional.ofNullable(rs.getString("player_name")),
             Optional.ofNullable(rs.getString("actor_name")),
             Optional.ofNullable(rs.getString("reason")),
+            createdAt.toInstant()
+        );
+    }
+
+    private static Optional<ServerBankRefundRecord> findRefundByOriginalTransactionIdInConnection(
+        Connection conn,
+        long originalTransactionId
+    ) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(FIND_REFUND_BY_ORIGINAL_SQL)) {
+            ps.setLong(1, originalTransactionId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return Optional.empty();
+                return Optional.of(mapRefund(rs));
+            }
+        }
+    }
+
+    private static ServerBankRefundRecord mapRefund(ResultSet rs) throws SQLException {
+        Timestamp createdAt = rs.getTimestamp("created_at");
+        return new ServerBankRefundRecord(
+            rs.getLong("original_transaction_id"),
+            rs.getLong("refund_transaction_id"),
+            rs.getString("actor_name"),
+            rs.getString("reason"),
             createdAt.toInstant()
         );
     }
