@@ -1,0 +1,132 @@
+package dev.invisiblespiders.havenvault.plugin.dialog;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import dev.invisiblespiders.haven.api.service.HavenEconomyService;
+import dev.invisiblespiders.havenvault.api.model.BankAccountView;
+import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
+import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.text.Messages;
+import dev.invisiblespiders.havenvault.plugin.text.TextFormatter;
+import java.util.List;
+import java.util.UUID;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.junit.jupiter.api.Test;
+
+class UpgradesDialogTest {
+
+    private static final UUID PLAYER_ID =
+        UUID.fromString("00000000-0000-0000-0000-000000000987");
+
+    @Test
+    void purchasableUpgradeOpensConfirmationBeforePurchase() {
+        assertThat(UpgradesDialog.actionForUpgrade(false, true))
+            .isEqualTo(UpgradesDialog.UpgradeAction.CONFIRM);
+        assertThat(UpgradesDialog.actionForUpgrade(true, true))
+            .isEqualTo(UpgradesDialog.UpgradeAction.DISABLED);
+        assertThat(UpgradesDialog.actionForUpgrade(false, false))
+            .isEqualTo(UpgradesDialog.UpgradeAction.DISABLED);
+    }
+
+    @Test
+    void confirmedPurchaseRechecksRequirementsBeforeConsuming() {
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(PLAYER_ID);
+        HavenEconomyService economy = mock(HavenEconomyService.class);
+        HavenVaultBankService bankService = mock(HavenVaultBankService.class);
+        HavenVaultStorageService storageService = mock(HavenVaultStorageService.class);
+        UpgradeRegistry registry = mock(UpgradeRegistry.class);
+        UpgradeRequirement requirement = mock(UpgradeRequirement.class);
+        when(requirement.isMet(player, economy)).thenReturn(false);
+        UpgradeEffect effect = mock(UpgradeEffect.class);
+        UpgradeDefinition upgrade = new UpgradeDefinition(
+            "bank-cap-1",
+            "Bank Cap I",
+            "More room",
+            List.of(requirement),
+            List.of(effect)
+        );
+        when(registry.find("bank-cap-1")).thenReturn(upgrade);
+        when(bankService.purchasedUpgrades(PLAYER_ID)).thenReturn(List.of());
+
+        UpgradesDialog.confirmPurchase(
+            player, "bank-cap-1", registry, bankService, storageService, economy, messages()
+        );
+
+        verify(requirement, never()).consume(player, economy);
+        verify(effect, never()).apply(PLAYER_ID, bankService, storageService);
+        verify(bankService, never()).recordUpgrade(PLAYER_ID, "bank-cap-1");
+    }
+
+    @Test
+    void confirmedPurchaseConsumesAndRecordsUpgrade() {
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(PLAYER_ID);
+        HavenEconomyService economy = mock(HavenEconomyService.class);
+        HavenVaultBankService bankService = mock(HavenVaultBankService.class);
+        HavenVaultStorageService storageService = mock(HavenVaultStorageService.class);
+        UpgradeRegistry registry = mock(UpgradeRegistry.class);
+        UpgradeRequirement requirement = mock(UpgradeRequirement.class);
+        when(requirement.isMet(player, economy)).thenReturn(true);
+        UpgradeEffect effect = mock(UpgradeEffect.class);
+        UpgradeDefinition upgrade = new UpgradeDefinition(
+            "bank-cap-1",
+            "Bank Cap I",
+            "More room",
+            List.of(requirement),
+            List.of(effect)
+        );
+        when(registry.find("bank-cap-1")).thenReturn(upgrade);
+        when(bankService.purchasedUpgrades(PLAYER_ID)).thenReturn(List.of());
+        when(bankService.recordUpgrade(PLAYER_ID, "bank-cap-1"))
+            .thenReturn(VaultResult.success(mock(BankAccountView.class)));
+
+        UpgradesDialog.confirmPurchase(
+            player, "bank-cap-1", registry, bankService, storageService, economy, messages()
+        );
+
+        verify(requirement).consume(player, economy);
+        verify(effect).apply(PLAYER_ID, bankService, storageService);
+        verify(bankService).recordUpgrade(PLAYER_ID, "bank-cap-1");
+    }
+
+    @Test
+    void upgradeConfirmationTextIsConfigurable() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("gui.dialogs.bank.upgrades-confirm-title", "&6Buy {upgrade}?");
+        config.set("gui.dialogs.bank.upgrades-confirm-body", List.of(
+            "&7Description: &f{description}",
+            "&7Cost:",
+            "{requirements}"
+        ));
+        config.set("gui.dialogs.bank.upgrades-confirm-button", "&aBuy it");
+        config.set("gui.dialogs.bank.upgrades-cancel-button", "&cNevermind");
+
+        GuiSettings.BankDialogSettings settings =
+            GuiSettings.from(config, TextFormatter.noop()).bankDialog;
+
+        assertThat(settings.upgradesConfirmTitle).isEqualTo("&6Buy {upgrade}?");
+        assertThat(settings.upgradesConfirmBody).containsExactly(
+            "&7Description: &f{description}",
+            "&7Cost:",
+            "{requirements}"
+        );
+        assertThat(settings.upgradesConfirmButton).isEqualTo("&aBuy it");
+        assertThat(settings.upgradesCancelButton).isEqualTo("&cNevermind");
+    }
+
+    private static Messages messages() {
+        return new Messages(YamlConfiguration::new, TextFormatter.noop());
+    }
+}

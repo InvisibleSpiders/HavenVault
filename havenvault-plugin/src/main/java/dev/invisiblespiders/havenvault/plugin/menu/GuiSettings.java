@@ -387,6 +387,10 @@ public final class GuiSettings {
         public final String upgradesOwnedTooltip;
         public final String upgradesMissingRequirementLine;
         public final String upgradesCostLine;
+        public final String upgradesConfirmTitle;
+        public final List<String> upgradesConfirmBody;
+        public final String upgradesConfirmButton;
+        public final String upgradesCancelButton;
         private final TextFormatter formatter;
 
         public BankDialogSettings(
@@ -417,6 +421,13 @@ public final class GuiSettings {
             this.upgradesOwnedTooltip = str(sec, "upgrades-owned-tooltip", "&7Already owned");
             this.upgradesMissingRequirementLine = str(sec, "upgrades-missing-requirement-line", "&c- {requirement}");
             this.upgradesCostLine = str(sec, "upgrades-cost-line", "{requirement}");
+            this.upgradesConfirmTitle = str(sec, "upgrades-confirm-title", "Confirm Purchase");
+            List<String> confirmBody = sec != null ? sec.getStringList("upgrades-confirm-body") : List.of();
+            this.upgradesConfirmBody = confirmBody.isEmpty()
+                ? List.of("&7Upgrade: &f{upgrade}", "&7{description}", "&7Requirements:", "{requirements}")
+                : confirmBody;
+            this.upgradesConfirmButton = str(sec, "upgrades-confirm-button", "&aConfirm Purchase");
+            this.upgradesCancelButton = str(sec, "upgrades-cancel-button", "&cCancel");
             this.formatter = formatter;
         }
 

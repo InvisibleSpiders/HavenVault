@@ -4,6 +4,7 @@
 #   storage: {page}, {total_pages}, {slot_index}, {quantity}, {capacity}, {item_name}
 #   armory:  {slot_count}, {set_name}, {set_index}
 #   bank dialog: {wallet}, {balance}, {cap}, {rate}, {streak}
+#   upgrade confirm: {upgrade}, {description}, {requirements}
 #   bank money: add _raw for unformatted values, such as {wallet_raw} or {balance_raw}
 # PlaceholderAPI:
 #   Any PlaceholderAPI token such as %player_name% can be used in GUI titles,
@@ -138,3 +139,11 @@ gui:
       upgrades-owned-tooltip: "&7Already owned"
       upgrades-missing-requirement-line: "&c- {requirement}"
       upgrades-cost-line: "{requirement}"
+      upgrades-confirm-title: "Confirm Purchase"
+      upgrades-confirm-body:
+        - "&7Upgrade: &f{upgrade}"
+        - "&7{description}"
+        - "&7Requirements:"
+        - "{requirements}"
+      upgrades-confirm-button: "&aConfirm Purchase"
+      upgrades-cancel-button: "&cCancel"

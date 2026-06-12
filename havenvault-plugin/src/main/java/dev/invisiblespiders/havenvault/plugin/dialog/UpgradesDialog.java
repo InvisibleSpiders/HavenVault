@@ -28,6 +28,11 @@ public final class UpgradesDialog {
 
     private UpgradesDialog() {}
 
+    enum UpgradeAction {
+        CONFIRM,
+        DISABLED
+    }
+
     public static void show(
         Player player,
         HavenVaultBankService bankService,
@@ -57,13 +62,15 @@ public final class UpgradesDialog {
             }
 
             String defId = def.id();
+            UpgradeAction action = actionForUpgrade(owned, canAfford);
             buttons.add(ActionButton.builder(label)
                 .tooltip(buildTooltip(def, owned, canAfford, player, economy, settings))
                 .action(DialogAction.customClick((view, audience) -> {
                     if (!(audience instanceof Player p)) return;
-                    handlePurchase(p, defId, upgradeRegistry, bankService, storageService, economy, messages);
-                    UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                        upgradeRegistry, settings, messages);
+                    if (action == UpgradeAction.CONFIRM) {
+                        showConfirm(p, defId, bankService, storageService, economy, moneyFormatter,
+                            upgradeRegistry, settings, messages);
+                    }
                 }, BankDialog.oneTimeOpts()))
                 .build());
         }
@@ -95,6 +102,77 @@ public final class UpgradesDialog {
         );
 
         player.showDialog(dialog);
+    }
+
+    static UpgradeAction actionForUpgrade(boolean owned, boolean canAfford) {
+        return !owned && canAfford ? UpgradeAction.CONFIRM : UpgradeAction.DISABLED;
+    }
+
+    private static void showConfirm(
+        Player player,
+        String upgradeId,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        GuiSettings.BankDialogSettings settings,
+        Messages messages
+    ) {
+        UpgradeDefinition def = upgradeRegistry.find(upgradeId);
+        if (def == null) {
+            messages.sendComponent(player, "upgrades.unknown", "&cUnknown upgrade.");
+            return;
+        }
+
+        ActionButton confirmBtn = ActionButton.builder(settings.component(
+                player, settings.upgradesConfirmButton, Map.of("upgrade", def.displayName())))
+            .action(DialogAction.customClick((view, audience) -> {
+                if (!(audience instanceof Player p)) return;
+                confirmPurchase(p, upgradeId, upgradeRegistry, bankService, storageService, economy, messages);
+                UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
+                    upgradeRegistry, settings, messages);
+            }, BankDialog.oneTimeOpts()))
+            .build();
+
+        ActionButton cancelBtn = ActionButton.builder(settings.component(
+                player, settings.upgradesCancelButton, Map.of("upgrade", def.displayName())))
+            .action(DialogAction.customClick((view, audience) -> {
+                if (!(audience instanceof Player p)) return;
+                UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
+                    upgradeRegistry, settings, messages);
+            }, BankDialog.oneTimeOpts()))
+            .build();
+
+        Map<String, String> vars = Map.of(
+            "upgrade", def.displayName(),
+            "description", def.description(),
+            "requirements", requirementsText(def)
+        );
+        List<DialogBody> body = settings.upgradesConfirmBody.stream()
+            .map(line -> {
+                DialogBody bodyLine = DialogBody.plainMessage(settings.component(player, line, vars));
+                return bodyLine;
+            })
+            .toList();
+
+        Dialog dialog = Dialog.create(factory ->
+            factory.empty()
+                .base(DialogBase.builder(settings.component(player, settings.upgradesConfirmTitle, vars))
+                    .body(body)
+                    .afterAction(DialogBase.DialogAfterAction.CLOSE)
+                    .build())
+                .type(DialogType.multiAction(List.of(confirmBtn), cancelBtn, 1))
+        );
+
+        player.showDialog(dialog);
+    }
+
+    private static String requirementsText(UpgradeDefinition def) {
+        if (def.requirements().isEmpty()) return "None";
+        return String.join("\n", def.requirements().stream()
+            .map(UpgradeRequirement::describe)
+            .toList());
     }
 
     private static Component buildTooltip(
@@ -141,7 +219,7 @@ public final class UpgradesDialog {
         return costs;
     }
 
-    private static void handlePurchase(
+    static void confirmPurchase(
         Player player, String upgradeId,
         UpgradeRegistry upgradeRegistry,
         HavenVaultBankService bankService,
@@ -164,7 +242,7 @@ public final class UpgradesDialog {
         for (UpgradeRequirement req : def.requirements()) {
             if (!req.isMet(player, economy)) {
                 messages.sendComponent(player, "upgrades.requirement-not-met", "&cRequirement not met: {requirement}",
-                    Map.of("requirement", req.describe()));
+                    Map.of("requirement", String.valueOf(req.describe())));
                 return;
             }
         }
