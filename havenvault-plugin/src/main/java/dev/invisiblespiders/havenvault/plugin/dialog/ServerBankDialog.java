@@ -10,7 +10,9 @@ import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankTransactionRecord;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankAnnouncements;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankHistorySettings;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankLedgerResult;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestoneSnapshot;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
@@ -65,7 +67,7 @@ public final class ServerBankDialog {
         Messages messages
     ) {
         show(player, bankService, storageService, economy, serverBankService, moneyFormatter, upgradeRegistry,
-            bankSettings, settings, FundingSource.BANK, messages);
+            bankSettings, settings, FundingSource.BANK, ServerBankHistorySettings.defaults(), messages);
     }
 
     public static void show(
@@ -79,6 +81,24 @@ public final class ServerBankDialog {
         GuiSettings.BankDialogSettings bankSettings,
         GuiSettings.ServerBankDialogSettings settings,
         FundingSource fundingSource,
+        Messages messages
+    ) {
+        show(player, bankService, storageService, economy, serverBankService, moneyFormatter, upgradeRegistry,
+            bankSettings, settings, fundingSource, ServerBankHistorySettings.defaults(), messages);
+    }
+
+    public static void show(
+        Player player,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        ServerBankService serverBankService,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        GuiSettings.BankDialogSettings bankSettings,
+        GuiSettings.ServerBankDialogSettings settings,
+        FundingSource fundingSource,
+        ServerBankHistorySettings historySettings,
         Messages messages
     ) {
         BankAccountView account = bankService.account(player.getUniqueId());
@@ -105,6 +125,7 @@ public final class ServerBankDialog {
             snapshot.next().isPresent() ? settings.nextMilestoneLine : settings.maxMilestoneLine,
             vars
         )));
+        appendContributions(player, body, serverBankService, moneyFormatter, settings, historySettings);
 
         ClickCallback.Options opts = BankDialog.oneTimeOpts();
         ClickCallback.Options unlimitedOpts = ClickCallback.Options.builder()
@@ -114,17 +135,22 @@ public final class ServerBankDialog {
 
         List<ActionButton> buttons = new ArrayList<>();
         buttons.add(presetBtn(player, settings.deposit10Label, DonationPreset.PERCENT, 10, bankService, storageService,
-            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
+            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource,
+            historySettings, messages, opts));
         buttons.add(presetBtn(player, settings.deposit25Label, DonationPreset.PERCENT, 25, bankService, storageService,
-            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
+            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource,
+            historySettings, messages, opts));
         buttons.add(presetBtn(player, settings.deposit50Label, DonationPreset.PERCENT, 50, bankService, storageService,
-            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
+            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource,
+            historySettings, messages, opts));
         buttons.add(presetBtn(player, settings.depositAllLabel, DonationPreset.ALL, 0, bankService, storageService,
-            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
+            economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource,
+            historySettings, messages, opts));
         if (topUpAmount(bankBalance, snapshot.remainingToNext()).isPresent()
             || topUpAmount(walletBalance, snapshot.remainingToNext()).isPresent()) {
             buttons.add(presetBtn(player, settings.topUpLabel, DonationPreset.TOP_UP, 0, bankService, storageService,
-                economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
+                economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource,
+                historySettings, messages, opts));
         }
 
         ActionButton confirmBtn = ActionButton.builder(settings.component(player, settings.confirmLabel, Map.of())
@@ -135,11 +161,11 @@ public final class ServerBankDialog {
                 BigDecimal amount = BankDepositDialog.parseAmount(p, view.getText(AMOUNT_KEY), messages);
                 if (amount == null) {
                     ServerBankDialog.show(p, bankService, storageService, economy, serverBankService, moneyFormatter,
-                        upgradeRegistry, bankSettings, settings, selectedSource, messages);
+                        upgradeRegistry, bankSettings, settings, selectedSource, historySettings, messages);
                     return;
                 }
                 donate(p, amount, bankService, storageService, economy, serverBankService, moneyFormatter,
-                    upgradeRegistry, bankSettings, settings, selectedSource, messages);
+                    upgradeRegistry, bankSettings, settings, selectedSource, historySettings, messages);
             }, unlimitedOpts))
             .build();
         buttons.add(confirmBtn);
@@ -196,6 +222,48 @@ public final class ServerBankDialog {
         return List.of(AMOUNT_KEY, SOURCE_KEY);
     }
 
+    static Map<String, String> contributionVars(
+        MoneyFormatter moneyFormatter,
+        ServerBankTransactionRecord transaction
+    ) {
+        Map<String, String> vars = new HashMap<>();
+        vars.put("transaction_id", String.valueOf(transaction.id()));
+        vars.put("player", transaction.playerName().orElse("Unknown"));
+        moneyFormatter.putVars(vars, "amount", transaction.amount());
+        vars.put("source", contributionSource(transaction.reason().orElse("")));
+        vars.put("created_at", transaction.createdAt().toString());
+        return vars;
+    }
+
+    private static void appendContributions(
+        Player player,
+        List<DialogBody> body,
+        ServerBankService serverBankService,
+        MoneyFormatter moneyFormatter,
+        GuiSettings.ServerBankDialogSettings settings,
+        ServerBankHistorySettings historySettings
+    ) {
+        body.add(DialogBody.plainMessage(settings.component(player, settings.contributionsHeading, Map.of())));
+        VaultResult<List<ServerBankTransactionRecord>> result =
+            serverBankService.recentPlayerContributions(historySettings.publicContributionsLimit());
+        if (!result.succeeded()) {
+            body.add(DialogBody.plainMessage(settings.component(player, settings.contributionsUnavailable, Map.of())));
+            return;
+        }
+        List<ServerBankTransactionRecord> contributions = result.value().orElse(List.of());
+        if (contributions.isEmpty()) {
+            body.add(DialogBody.plainMessage(settings.component(player, settings.contributionsEmpty, Map.of())));
+            return;
+        }
+        for (ServerBankTransactionRecord contribution : contributions) {
+            body.add(DialogBody.plainMessage(settings.component(
+                player,
+                settings.contributionRowFormat,
+                contributionVars(moneyFormatter, contribution)
+            )));
+        }
+    }
+
     static Optional<BigDecimal> presetAmount(
         DonationPreset preset,
         int percent,
@@ -214,6 +282,14 @@ public final class ServerBankDialog {
         return Optional.of(amount);
     }
 
+    private static String contributionSource(String reason) {
+        return switch (reason) {
+            case "donation" -> "wallet";
+            case "bank-transfer" -> "bank";
+            default -> reason.isBlank() ? "unknown" : reason;
+        };
+    }
+
     private static ActionButton presetBtn(
         Player player,
         String label,
@@ -228,6 +304,7 @@ public final class ServerBankDialog {
         GuiSettings.BankDialogSettings bankSettings,
         GuiSettings.ServerBankDialogSettings settings,
         FundingSource fundingSource,
+        ServerBankHistorySettings historySettings,
         Messages messages,
         ClickCallback.Options opts
     ) {
@@ -243,11 +320,11 @@ public final class ServerBankDialog {
                 if (amount.isEmpty()) {
                     messages.sendComponent(p, "bank.deposit-nothing", "&cNothing to deposit.");
                     ServerBankDialog.show(p, bankService, storageService, economy, serverBankService, moneyFormatter,
-                        upgradeRegistry, bankSettings, settings, selectedSource, messages);
+                        upgradeRegistry, bankSettings, settings, selectedSource, historySettings, messages);
                     return;
                 }
                 donate(p, amount.orElseThrow(), bankService, storageService, economy, serverBankService, moneyFormatter,
-                    upgradeRegistry, bankSettings, settings, selectedSource, messages);
+                    upgradeRegistry, bankSettings, settings, selectedSource, historySettings, messages);
             }, opts))
             .build();
     }
@@ -264,6 +341,7 @@ public final class ServerBankDialog {
         GuiSettings.BankDialogSettings bankSettings,
         GuiSettings.ServerBankDialogSettings settings,
         FundingSource fundingSource,
+        ServerBankHistorySettings historySettings,
         Messages messages
     ) {
         if (amount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -300,7 +378,7 @@ public final class ServerBankDialog {
                 Map.of("reason", result.message()));
         }
         ServerBankDialog.show(player, bankService, storageService, economy, serverBankService, moneyFormatter,
-            upgradeRegistry, bankSettings, settings, fundingSource, messages);
+            upgradeRegistry, bankSettings, settings, fundingSource, historySettings, messages);
     }
 
     private static Map<String, String> vars(

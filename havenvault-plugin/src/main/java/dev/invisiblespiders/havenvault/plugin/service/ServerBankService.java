@@ -161,6 +161,14 @@ public final class ServerBankService {
         }
     }
 
+    public VaultResult<List<ServerBankTransactionRecord>> recentPlayerContributions(int limit) {
+        try {
+            return VaultResult.success(repository.recentPlayerContributions(limit));
+        } catch (SQLException | RuntimeException e) {
+            return serverBankError(e);
+        }
+    }
+
     public ServerBankMilestoneSnapshot milestoneSnapshot() {
         return balance()
             .value()

@@ -9,6 +9,10 @@ public record ServerBankHistorySettings(
     boolean refundsEnabled
 ) {
 
+    public static ServerBankHistorySettings defaults() {
+        return new ServerBankHistorySettings(10, 10, 10, true);
+    }
+
     public static ServerBankHistorySettings from(FileConfiguration config) {
         return new ServerBankHistorySettings(
             limit(config, "server-bank.history.public-contributions-limit"),
