@@ -65,6 +65,26 @@ permissions:
   havenvault.admin.backup:
     description: Allows administration of HavenVault backups.
     default: op
+  havenvault.armory.rename.color:
+    description: Allows color codes (&0-9, &a-f) in armory set names.
+    default: true
+  havenvault.armory.rename.format:
+    description: Allows formatting codes (&l, &m, &n, &o, &r) in armory set names.
+    default: true
+  havenvault.armory.rename.magic:
+    description: Allows the magic/obfuscated code (&k) in armory set names.
+    default: op
+  havenvault.armory.rename.minimessage:
+    description: Allows MiniMessage tags in armory set names.
+    default: true
+  havenvault.armory.rename:
+    description: Grants all armory rename formatting permissions.
+    default: op
+    children:
+      havenvault.armory.rename.color: true
+      havenvault.armory.rename.format: true
+      havenvault.armory.rename.magic: true
+      havenvault.armory.rename.minimessage: true
   havenvault.admin:
     description: Grants administrative access to HavenVault systems.
     default: op
@@ -73,3 +93,4 @@ permissions:
       havenvault.admin.bank: true
       havenvault.admin.armory: true
       havenvault.admin.backup: true
+      havenvault.armory.rename: true
