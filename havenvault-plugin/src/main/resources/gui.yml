@@ -5,6 +5,7 @@
 #   armory:  {slot_count}, {set_name}, {set_index}
 #   bank dialog: {wallet}, {balance}, {cap}, {rate}, {streak}
 #   upgrade confirm: {upgrade}, {description}, {requirements}
+#   bank money: add _raw for unformatted values, such as {wallet_raw} or {balance_raw}
 # PlaceholderAPI:
 #   Any PlaceholderAPI token such as %player_name% can be used in GUI titles,
 #   item names, lore, and dialog text when PlaceholderAPI is installed.

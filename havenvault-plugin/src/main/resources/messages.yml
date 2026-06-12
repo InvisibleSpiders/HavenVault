@@ -6,6 +6,9 @@ player:
   players-only: "&cThis command can only be used by players."
   no-permission: "&cYou do not have permission to use that HavenVault feature."
 
+# Money placeholders such as {wallet}, {balance}, {cap}, {amount}, and {remaining}
+# use the configured economy formatter when available. Add _raw for the
+# unformatted number, such as {balance_raw}, {cap_raw}, or {amount_raw}.
 bank:
   interest-collected: "&aCollected &f{amount}&a in bank interest."
   login-collection: "&aWelcome back. Your bank accrued &f{amount}&a while you were away."
@@ -24,6 +27,16 @@ bank:
   economy-unavailable: "&cEconomy is unavailable."
   deposit-nothing: "&cNothing to deposit."
   withdraw-nothing: "&cNothing to withdraw."
+
+server-bank:
+  usage: "&cUsage: /serverbank [balance|deposit] [amount]"
+  balance: "&6Server bank: &f{balance}"
+  failed: "&cServer bank failed: {reason}"
+  deposit-usage: "&cUsage: /serverbank deposit <amount>"
+  invalid-amount: "&cInvalid server-bank amount: {amount}"
+  deposit-success: "&aDonated &f{amount}&a to the server bank. Balance: &f{balance}"
+  deposit-failed: "&cServer-bank deposit failed: {reason}"
+  insufficient-wallet: "&cInsufficient wallet balance."
 
 storage:
   blacklisted: "&cThat item cannot be placed in virtual storage."
@@ -70,7 +83,7 @@ upgrades:
   record-failed: "&cFailed to record upgrade: {reason}"
 
 admin:
-  usage: "Usage: /hvault admin <storage|bank|armory|backup> ..."
+  usage: "Usage: /hvault admin <storage|bank|serverbank|armory|backup> ..."
   failed: "Failed: {reason}"
   amount-positive-integer: "Amount must be a positive integer."
   amount-non-negative: "Amount must be non-negative."
@@ -103,6 +116,13 @@ admin:
     unknown-upgrade: "Unknown upgrade: {upgrade}"
     upgrade-granted: "Granted upgrade {upgrade} to {player}."
     upgrade-record-failed: "Failed to record upgrade: {reason}"
+  server-bank:
+    no-permission: "You do not have permission to administer the server bank."
+    usage: "Usage: /vault admin serverbank <balance|add|remove> ..."
+    balance: "Server bank balance: {balance}"
+    add-usage: "Usage: /vault admin serverbank add <amount> <reason>"
+    remove-usage: "Usage: /vault admin serverbank remove <amount> <reason>"
+    adjusted: "Server bank adjusted by {amount}. Balance: {balance}"
   armory:
     no-permission: "You do not have permission to administer the armory."
     slots-usage: "Usage: /vault admin armory slots <set|add|remove> <player> <amount>"

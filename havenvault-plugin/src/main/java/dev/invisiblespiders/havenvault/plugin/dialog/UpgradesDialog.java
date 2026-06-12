@@ -8,6 +8,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
+import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import io.papermc.paper.dialog.Dialog;
@@ -37,6 +38,7 @@ public final class UpgradesDialog {
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
         GuiSettings.BankDialogSettings settings,
         Messages messages
@@ -66,7 +68,8 @@ public final class UpgradesDialog {
                 .action(DialogAction.customClick((view, audience) -> {
                     if (!(audience instanceof Player p)) return;
                     if (action == UpgradeAction.CONFIRM) {
-                        showConfirm(p, defId, bankService, storageService, economy, upgradeRegistry, settings, messages);
+                        showConfirm(p, defId, bankService, storageService, economy, moneyFormatter,
+                            upgradeRegistry, settings, messages);
                     }
                 }, BankDialog.oneTimeOpts()))
                 .build());
@@ -75,7 +78,8 @@ public final class UpgradesDialog {
         ActionButton bankBtn = ActionButton.builder(settings.component(player, settings.backLabel, Map.of()))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
-                BankDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings, messages);
+                BankDialog.show(p, bankService, storageService, economy, moneyFormatter,
+                    upgradeRegistry, settings, messages);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -110,6 +114,7 @@ public final class UpgradesDialog {
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
         GuiSettings.BankDialogSettings settings,
         Messages messages
@@ -125,7 +130,8 @@ public final class UpgradesDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 confirmPurchase(p, upgradeId, upgradeRegistry, bankService, storageService, economy, messages);
-                UpgradesDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings, messages);
+                UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
+                    upgradeRegistry, settings, messages);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -133,7 +139,8 @@ public final class UpgradesDialog {
                 player, settings.upgradesCancelButton, Map.of("upgrade", def.displayName())))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
-                UpgradesDialog.show(p, bankService, storageService, economy, upgradeRegistry, settings, messages);
+                UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
+                    upgradeRegistry, settings, messages);
             }, BankDialog.oneTimeOpts()))
             .build();
 
