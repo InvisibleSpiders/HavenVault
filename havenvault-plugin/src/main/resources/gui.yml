@@ -4,7 +4,7 @@
 #   storage: {page}, {total_pages}, {slot_index}, {quantity}, {capacity}, {item_name}
 #   armory:  {slot_count}, {set_name}, {set_index}
 #   bank dialog: {wallet}, {balance}, {cap}, {rate}, {streak}, {server_bank}, {bonus_rate}
-#   server-bank dialog: {bank_balance}, {server_bank}, {bonus_rate}, {next_milestone}, {remaining}
+#   server-bank dialog: {wallet}, {bank_balance}, {server_bank}, {bonus_rate}, {next_milestone}, {remaining}
 #   upgrade confirm: {upgrade}, {description}, {requirements}
 #   bank money: add _raw for unformatted values, such as {wallet_raw} or {balance_raw}
 # PlaceholderAPI:
@@ -165,6 +165,9 @@ gui:
       deposit-50-label: "50%"
       deposit-all-label: "All"
       top-up-label: "Top Up Goal"
+      source-toggle-label: "Use Player Bank Balance"
+      source-wallet-label: "Wallet"
+      source-bank-label: "Bank"
       custom-amount-label: "Custom Amount"
       confirm-label: "Confirm"
       back-label: "<- Bank"

@@ -37,10 +37,17 @@ import org.bukkit.entity.Player;
 public final class ServerBankDialog {
 
     private static final String AMOUNT_KEY = "amount";
+    private static final String SOURCE_KEY = "source-from-bank";
 
     public enum FundingSource {
         WALLET,
         BANK
+    }
+
+    enum DonationPreset {
+        PERCENT,
+        ALL,
+        TOP_UP
     }
 
     private ServerBankDialog() {}
@@ -84,17 +91,13 @@ public final class ServerBankDialog {
 
         BigDecimal bankBalance = account.balance();
         BigDecimal walletBalance = walletBalance(player, economy);
-        BigDecimal availableBalance = availableDonationBalance(fundingSource, bankBalance, walletBalance);
         BigDecimal serverBalance = serverBalanceResult.value().orElseThrow().balance();
         ServerBankMilestoneSnapshot snapshot = serverBankService.milestoneSnapshot();
         Map<String, String> vars = vars(moneyFormatter, bankBalance, walletBalance, serverBalance, snapshot);
 
         List<DialogBody> body = new ArrayList<>();
-        body.add(DialogBody.plainMessage(settings.component(
-            player,
-            fundingSource == FundingSource.WALLET ? settings.walletBalanceLine : settings.bankBalanceLine,
-            vars
-        )));
+        body.add(DialogBody.plainMessage(settings.component(player, settings.walletBalanceLine, vars)));
+        body.add(DialogBody.plainMessage(settings.component(player, settings.bankBalanceLine, vars)));
         body.add(DialogBody.plainMessage(settings.component(player, settings.serverBalanceLine, vars)));
         body.add(DialogBody.plainMessage(settings.component(player, settings.bonusInterestLine, vars)));
         body.add(DialogBody.plainMessage(settings.component(
@@ -110,30 +113,33 @@ public final class ServerBankDialog {
             .build();
 
         List<ActionButton> buttons = new ArrayList<>();
-        buttons.add(presetBtn(player, settings.deposit10Label, pct(availableBalance, 10), bankService, storageService,
+        buttons.add(presetBtn(player, settings.deposit10Label, DonationPreset.PERCENT, 10, bankService, storageService,
             economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
-        buttons.add(presetBtn(player, settings.deposit25Label, pct(availableBalance, 25), bankService, storageService,
+        buttons.add(presetBtn(player, settings.deposit25Label, DonationPreset.PERCENT, 25, bankService, storageService,
             economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
-        buttons.add(presetBtn(player, settings.deposit50Label, pct(availableBalance, 50), bankService, storageService,
+        buttons.add(presetBtn(player, settings.deposit50Label, DonationPreset.PERCENT, 50, bankService, storageService,
             economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
-        buttons.add(presetBtn(player, settings.depositAllLabel, availableBalance, bankService, storageService,
+        buttons.add(presetBtn(player, settings.depositAllLabel, DonationPreset.ALL, 0, bankService, storageService,
             economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
-        topUpAmount(availableBalance, snapshot.remainingToNext()).ifPresent(amount ->
-            buttons.add(presetBtn(player, settings.topUpLabel, amount, bankService, storageService,
-                economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts)));
+        if (topUpAmount(bankBalance, snapshot.remainingToNext()).isPresent()
+            || topUpAmount(walletBalance, snapshot.remainingToNext()).isPresent()) {
+            buttons.add(presetBtn(player, settings.topUpLabel, DonationPreset.TOP_UP, 0, bankService, storageService,
+                economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource, messages, opts));
+        }
 
         ActionButton confirmBtn = ActionButton.builder(settings.component(player, settings.confirmLabel, Map.of())
                 .color(NamedTextColor.GREEN))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
+                FundingSource selectedSource = selectedFundingSource(view.getBoolean(SOURCE_KEY), fundingSource);
                 BigDecimal amount = BankDepositDialog.parseAmount(p, view.getText(AMOUNT_KEY), messages);
                 if (amount == null) {
                     ServerBankDialog.show(p, bankService, storageService, economy, serverBankService, moneyFormatter,
-                        upgradeRegistry, bankSettings, settings, fundingSource, messages);
+                        upgradeRegistry, bankSettings, settings, selectedSource, messages);
                     return;
                 }
                 donate(p, amount, bankService, storageService, economy, serverBankService, moneyFormatter,
-                    upgradeRegistry, bankSettings, settings, fundingSource, messages);
+                    upgradeRegistry, bankSettings, settings, selectedSource, messages);
             }, unlimitedOpts))
             .build();
         buttons.add(confirmBtn);
@@ -151,6 +157,8 @@ public final class ServerBankDialog {
                 .base(DialogBase.builder(settings.component(player, settings.title, Map.of()))
                     .body(body)
                     .inputs(List.of(
+                        DialogInput.bool(SOURCE_KEY, settings.component(player, settings.sourceToggleLabel, Map.of()),
+                            fundingSource == FundingSource.BANK, settings.sourceBankLabel, settings.sourceWalletLabel),
                         DialogInput.text(AMOUNT_KEY, settings.component(player, settings.customAmountLabel, Map.of()))
                             .maxLength(20)
                             .build()
@@ -179,10 +187,34 @@ public final class ServerBankDialog {
         return fundingSource == FundingSource.WALLET ? walletBalance : bankBalance;
     }
 
+    static FundingSource selectedFundingSource(Boolean useBank, FundingSource fallback) {
+        if (useBank == null) return fallback;
+        return useBank ? FundingSource.BANK : FundingSource.WALLET;
+    }
+
+    static Optional<BigDecimal> presetAmount(
+        DonationPreset preset,
+        int percent,
+        FundingSource fundingSource,
+        BigDecimal bankBalance,
+        BigDecimal walletBalance,
+        Optional<BigDecimal> remainingToNext
+    ) {
+        BigDecimal availableBalance = availableDonationBalance(fundingSource, bankBalance, walletBalance);
+        BigDecimal amount = switch (preset) {
+            case PERCENT -> pct(availableBalance, percent);
+            case ALL -> availableBalance;
+            case TOP_UP -> topUpAmount(availableBalance, remainingToNext).orElse(BigDecimal.ZERO);
+        };
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) return Optional.empty();
+        return Optional.of(amount);
+    }
+
     private static ActionButton presetBtn(
         Player player,
         String label,
-        BigDecimal amount,
+        DonationPreset preset,
+        int percent,
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
         HavenEconomyService economy,
@@ -198,8 +230,20 @@ public final class ServerBankDialog {
         return ActionButton.builder(settings.component(player, label, Map.of()).color(NamedTextColor.GREEN))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
-                donate(p, amount, bankService, storageService, economy, serverBankService, moneyFormatter,
-                    upgradeRegistry, bankSettings, settings, fundingSource, messages);
+                FundingSource selectedSource = selectedFundingSource(view.getBoolean(SOURCE_KEY), fundingSource);
+                BankAccountView currentAccount = bankService.account(p.getUniqueId());
+                BigDecimal currentWalletBalance = walletBalance(p, economy);
+                ServerBankMilestoneSnapshot currentSnapshot = serverBankService.milestoneSnapshot();
+                Optional<BigDecimal> amount = presetAmount(preset, percent, selectedSource, currentAccount.balance(),
+                    currentWalletBalance, currentSnapshot.remainingToNext());
+                if (amount.isEmpty()) {
+                    messages.sendComponent(p, "bank.deposit-nothing", "&cNothing to deposit.");
+                    ServerBankDialog.show(p, bankService, storageService, economy, serverBankService, moneyFormatter,
+                        upgradeRegistry, bankSettings, settings, selectedSource, messages);
+                    return;
+                }
+                donate(p, amount.orElseThrow(), bankService, storageService, economy, serverBankService, moneyFormatter,
+                    upgradeRegistry, bankSettings, settings, selectedSource, messages);
             }, opts))
             .build();
     }
