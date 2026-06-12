@@ -12,6 +12,7 @@ import dev.invisiblespiders.havenvault.plugin.backup.BackupManager;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupStatus;
 import dev.invisiblespiders.havenvault.plugin.backup.BankBackupSystem;
+import dev.invisiblespiders.havenvault.plugin.backup.ServerBankBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.StorageBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.UpgradesBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestConfig;
@@ -22,6 +23,7 @@ import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
 import dev.invisiblespiders.havenvault.plugin.command.ArmoryCommand;
 import dev.invisiblespiders.havenvault.plugin.command.BankCommand;
 import dev.invisiblespiders.havenvault.plugin.command.DepositCommand;
+import dev.invisiblespiders.havenvault.plugin.command.ServerBankCommand;
 import dev.invisiblespiders.havenvault.plugin.command.StorageCommand;
 import dev.invisiblespiders.havenvault.plugin.command.UpgradesCommand;
 import dev.invisiblespiders.havenvault.plugin.command.VaultCommand;
@@ -30,10 +32,12 @@ import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.menu.StorageMenuListener;
 import dev.invisiblespiders.havenvault.plugin.persistence.HavenVaultMigrations;
 import dev.invisiblespiders.havenvault.plugin.persistence.bank.BankAccountRepository;
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankRepository;
 import dev.invisiblespiders.havenvault.plugin.persistence.storage.StorageSlotRepository;
 import dev.invisiblespiders.havenvault.plugin.persistence.armory.ArmorySlotRepository;
 import dev.invisiblespiders.havenvault.plugin.service.ArmoryServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
+import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.suite.VaultSuiteEntry;
@@ -82,12 +86,14 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         StorageSlotRepository storageRepository;
         BankAccountRepository bankRepository;
+        ServerBankRepository serverBankRepository;
         ArmorySlotRepository armoryRepository;
         try {
             HavenDataSource havenDataSource = HavenAPI.get(HavenDataSource.class);
             HavenVaultMigrations.register(havenDataSource, this);
             storageRepository = new StorageSlotRepository(havenDataSource.getDataSource());
             bankRepository = new BankAccountRepository(havenDataSource.getDataSource());
+            serverBankRepository = new ServerBankRepository(havenDataSource.getDataSource());
             armoryRepository = new ArmorySlotRepository(havenDataSource.getDataSource());
         } catch (SQLException | RuntimeException exception) {
             handleMigrationFailure(exception);
@@ -108,8 +114,10 @@ public final class HavenVaultPlugin extends JavaPlugin {
             new BankInterestEngine(bankConfig, Clock.system(bankConfig.zoneId()));
         BankServiceImpl bankService =
             new BankServiceImpl(bankRepository, economyService, interestEngine);
+        ServerBankService serverBankService = new ServerBankService(serverBankRepository, economyService);
 
         UpgradeRegistry upgradeRegistry = UpgradeRegistry.from(getConfig(), getLogger());
+        boolean serverBankEnabled = getConfig().getBoolean("server-bank.enabled", true);
 
         getServer().getServicesManager().register(
             HavenVaultStorageService.class, storageService, this, ServicePriority.Normal);
@@ -163,9 +171,11 @@ public final class HavenVaultPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(
             new ArmoryMenuListener(armoryService, validatorRef::get, () -> guiRef.get().armory, messagesService), this);
 
-        BackupManager backupManager = createBackupManager(storageRepository, bankRepository, armoryRepository);
+        BackupManager backupManager =
+            createBackupManager(storageRepository, bankRepository, serverBankRepository, armoryRepository);
         VaultCommand vaultCommand = new VaultCommand(
-            this, backupManager, storageService, bankService, armoryService, upgradeRegistryRef::get,
+            this, backupManager, storageService, bankService,
+            serverBankEnabled ? serverBankService : null, armoryService, upgradeRegistryRef::get,
             () -> guiRef.get().vaultDialog, this::resolvePlayer, messagesService);
 
         Objects.requireNonNull(getCommand("hvault"), "hvault command not in plugin.yml")
@@ -181,6 +191,13 @@ public final class HavenVaultPlugin extends JavaPlugin {
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
+
+        if (serverBankEnabled) {
+            ServerBankCommand serverBankCommand = new ServerBankCommand(serverBankService, messagesService);
+            Objects.requireNonNull(getCommand("serverbank"), "serverbank command not in plugin.yml")
+                .setExecutor(serverBankCommand);
+            Objects.requireNonNull(getCommand("serverbank")).setTabCompleter(serverBankCommand);
+        }
 
         UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService,
             upgradeRegistryRef::get, () -> guiRef.get().bankDialog, messagesService);
@@ -262,6 +279,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
     private BackupManager createBackupManager(
         StorageSlotRepository storageRepository,
         BankAccountRepository bankRepository,
+        ServerBankRepository serverBankRepository,
         ArmorySlotRepository armoryRepository
     ) {
         Path backupRoot = getDataFolder().toPath().resolve("backups");
@@ -269,6 +287,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         List<BackupSystem> systems = List.of(
             new StorageBackupSystem(storageRepository),
             new BankBackupSystem(bankRepository),
+            new ServerBankBackupSystem(serverBankRepository),
             new ArmoryBackupSystem(armoryRepository),
             new UpgradesBackupSystem(bankRepository)
         );
