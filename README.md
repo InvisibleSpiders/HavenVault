@@ -45,4 +45,4 @@ Admin storage commands are planned for the next PR. Until those commands land, s
 | `havenvault.admin.serverbank` | Operators | Allows server-bank ledger administration. |
 | `havenvault.admin.armory` | Operators | Allows administration of armory gear sets. |
 | `havenvault.admin.backup` | Operators | Allows administration of HavenVault backups. |
-| `havenvault.admin` | Operators | Parent permission for storage, bank, armory, and backup administration nodes. |
+| `havenvault.admin` | Operators | Parent permission for storage, bank, server-bank, armory, and backup administration nodes. |
