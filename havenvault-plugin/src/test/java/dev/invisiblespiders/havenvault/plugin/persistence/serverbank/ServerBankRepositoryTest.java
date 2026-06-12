@@ -95,13 +95,16 @@ class ServerBankRepositoryTest {
     @Test
     void removeCannotMakeBalanceNegative() throws Exception {
         ServerBankRepository repo = new ServerBankRepository(migratedDataSource("negative.db"));
+        repo.recordAdminAdjustment(new BigDecimal("5.00"), "Console", "seed balance");
 
         assertThatThrownBy(() -> repo.recordAdminAdjustment(
-            new BigDecimal("-1.00"),
+            new BigDecimal("-6.00"),
             "Console",
             "bad correction"
         )).isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("Insufficient server-bank balance");
+        assertThat(repo.balance().balance()).isEqualByComparingTo(new BigDecimal("5.00"));
+        assertThat(repo.recentTransactions(10)).hasSize(1);
     }
 
     @Test

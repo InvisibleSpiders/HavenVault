@@ -23,9 +23,10 @@ public final class ServerBankRepository {
 
     private static final String UPDATE_BALANCE_SQL = """
         UPDATE havenvault_server_bank_ledger
-        SET balance = ?,
+        SET balance = balance + ?,
             updated_at = CURRENT_TIMESTAMP
         WHERE ledger_id = 1
+          AND balance + ? >= 0
         """;
 
     private static final String INSERT_DEFAULT_LEDGER_SQL = """
@@ -128,15 +129,10 @@ public final class ServerBankRepository {
         ServerBankBalanceRecord[] result = {null};
         inTransaction(conn -> {
             ensureLedgerInConnection(conn);
-            ServerBankBalanceRecord current = findBalanceInConnection(conn);
-            BigDecimal newBalance = current.balance().add(amount);
-            if (newBalance.compareTo(BigDecimal.ZERO) < 0) {
-                throw new IllegalStateException("Insufficient server-bank balance");
-            }
-
-            updateBalance(conn, newBalance);
-            insertTransaction(conn, type, amount, newBalance, playerId, playerName, actorName, reason);
-            result[0] = findBalanceInConnection(conn);
+            applyBalanceDelta(conn, amount);
+            ServerBankBalanceRecord balance = findBalanceInConnection(conn);
+            insertTransaction(conn, type, amount, balance.balance(), playerId, playerName, actorName, reason);
+            result[0] = balance;
         });
         return result[0];
     }
@@ -155,10 +151,14 @@ public final class ServerBankRepository {
         }
     }
 
-    private static void updateBalance(Connection conn, BigDecimal balance) throws SQLException {
+    private static void applyBalanceDelta(Connection conn, BigDecimal amount) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(UPDATE_BALANCE_SQL)) {
-            ps.setBigDecimal(1, balance);
-            ps.executeUpdate();
+            ps.setBigDecimal(1, amount);
+            ps.setBigDecimal(2, amount);
+            int updated = ps.executeUpdate();
+            if (updated == 0) {
+                throw new IllegalStateException("Insufficient server-bank balance");
+            }
         }
     }
 
