@@ -18,3 +18,4 @@ armory:
 admin:
   backup-created: "&aHavenVault backup created for &f{system}&a."
   backup-failed: "&cHavenVault backup failed for &f{system}&c: &f{reason}"
+  config-updated: "&6[HavenVault] &eNew configuration entries were added on this update. Review config.yml, messages.yml, and gui.yml for new options."

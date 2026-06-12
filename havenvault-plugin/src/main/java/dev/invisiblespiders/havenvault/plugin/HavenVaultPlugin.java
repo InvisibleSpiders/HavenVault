@@ -44,9 +44,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.bukkit.OfflinePlayer;
@@ -68,10 +70,13 @@ public final class HavenVaultPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        boolean configHasNew = detectNewConfigKeys();
         getConfig().options().copyDefaults(true);
         saveConfig();
-        mergeDefaults("messages.yml");
-        mergeDefaults("gui.yml");
+        // Use non-short-circuit | so both files are always merged
+        boolean anyNewDefaults = configHasNew
+            | mergeDefaults("messages.yml")
+            | mergeDefaults("gui.yml");
 
         StorageSlotRepository storageRepository;
         BankAccountRepository bankRepository;
@@ -127,6 +132,15 @@ public final class HavenVaultPlugin extends JavaPlugin {
         validatorRef.set(armoryValidator);
         blacklistRef.set(itemBlacklist);
         upgradeRegistryRef.set(upgradeRegistry);
+
+        if (anyNewDefaults) {
+            String notifyMsg = messages.getString(
+                "admin.config-updated",
+                "&6[HavenVault] &eNew config entries were added. Review config.yml, messages.yml, and gui.yml.");
+            getServer().getPluginManager().registerEvents(
+                new ConfigUpdateNotifier(notifyMsg), this);
+            getLogger().info("New default config entries detected — admin notification queued.");
+        }
 
         try {
             HavenSuiteRegistry suiteRegistry =
@@ -184,17 +198,24 @@ public final class HavenVaultPlugin extends JavaPlugin {
         getLogger().info("HavenVault enabled.");
     }
 
-    private void mergeDefaults(String resourceName) {
+    /**
+     * Merges new default keys from the jar resource into the on-disk file.
+     * Existing user values are never overwritten — only absent keys are added.
+     * Returns true if at least one new key was added.
+     */
+    private boolean mergeDefaults(String resourceName) {
         java.io.File file = new java.io.File(getDataFolder(), resourceName);
         if (!file.exists()) {
             saveResource(resourceName, false);
-            return;
+            return true;
         }
         InputStream defaultStream = getResource(resourceName);
-        if (defaultStream == null) return;
+        if (defaultStream == null) return false;
         YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
             new InputStreamReader(defaultStream, StandardCharsets.UTF_8));
         YamlConfiguration current = YamlConfiguration.loadConfiguration(file);
+        Set<String> newKeys = new HashSet<>(defaults.getKeys(true));
+        newKeys.removeAll(current.getKeys(true));
         current.setDefaults(defaults);
         current.options().copyDefaults(true);
         try {
@@ -202,6 +223,16 @@ public final class HavenVaultPlugin extends JavaPlugin {
         } catch (IOException e) {
             getLogger().warning("Could not update " + resourceName + ": " + e.getMessage());
         }
+        return !newKeys.isEmpty();
+    }
+
+    private boolean detectNewConfigKeys() {
+        InputStream defaultStream = getResource("config.yml");
+        if (defaultStream == null) return false;
+        YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+            new InputStreamReader(defaultStream, StandardCharsets.UTF_8));
+        Set<String> existing = getConfig().getKeys(true);
+        return defaults.getKeys(true).stream().anyMatch(k -> !existing.contains(k));
     }
 
     private HavenEconomyService resolveEconomy() {
