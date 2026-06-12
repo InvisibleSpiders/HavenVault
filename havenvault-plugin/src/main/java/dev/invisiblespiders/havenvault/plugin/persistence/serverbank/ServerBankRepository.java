@@ -28,6 +28,14 @@ public final class ServerBankRepository {
         WHERE ledger_id = 1
         """;
 
+    private static final String INSERT_DEFAULT_LEDGER_SQL = """
+        INSERT INTO havenvault_server_bank_ledger (ledger_id, balance)
+        SELECT 1, 0.00
+        WHERE NOT EXISTS (
+            SELECT 1 FROM havenvault_server_bank_ledger WHERE ledger_id = 1
+        )
+        """;
+
     private static final String INSERT_TRANSACTION_SQL = """
         INSERT INTO havenvault_server_bank_transactions (
             type, amount, balance_after, player_id, player_name, actor_name, reason
@@ -49,6 +57,7 @@ public final class ServerBankRepository {
 
     public ServerBankBalanceRecord balance() throws SQLException {
         try (Connection conn = dataSource.getConnection()) {
+            ensureLedgerInConnection(conn);
             return findBalanceInConnection(conn);
         }
     }
@@ -118,6 +127,7 @@ public final class ServerBankRepository {
     ) throws SQLException {
         ServerBankBalanceRecord[] result = {null};
         inTransaction(conn -> {
+            ensureLedgerInConnection(conn);
             ServerBankBalanceRecord current = findBalanceInConnection(conn);
             BigDecimal newBalance = current.balance().add(amount);
             if (newBalance.compareTo(BigDecimal.ZERO) < 0) {
@@ -170,6 +180,12 @@ public final class ServerBankRepository {
             ps.setString(5, playerName.orElse(null));
             ps.setString(6, actorName.orElse(null));
             ps.setString(7, reason.orElse(null));
+            ps.executeUpdate();
+        }
+    }
+
+    private static void ensureLedgerInConnection(Connection conn) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(INSERT_DEFAULT_LEDGER_SQL)) {
             ps.executeUpdate();
         }
     }

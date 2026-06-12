@@ -33,6 +33,19 @@ class ServerBankRepositoryTest {
     }
 
     @Test
+    void balanceRecreatesMissingSingletonLedgerRow() throws Exception {
+        DataSource ds = migratedDataSource("missing-ledger.db");
+        try (Connection c = ds.getConnection(); Statement s = c.createStatement()) {
+            s.executeUpdate("DELETE FROM havenvault_server_bank_ledger WHERE ledger_id = 1");
+        }
+        ServerBankRepository repo = new ServerBankRepository(ds);
+
+        ServerBankBalanceRecord balance = repo.balance();
+
+        assertThat(balance.balance()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
     void donationIncreasesBalanceAndRecordsTransaction() throws Exception {
         ServerBankRepository repo = new ServerBankRepository(migratedDataSource("donation.db"));
         UUID playerId = UUID.fromString("00000000-0000-0000-0000-000000000101");
