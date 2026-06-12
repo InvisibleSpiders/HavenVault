@@ -6,6 +6,7 @@ import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankB
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -96,7 +97,7 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
 
     static Optional<BigDecimal> parsePositiveAmount(String raw) {
         try {
-            BigDecimal amount = new BigDecimal(raw);
+            BigDecimal amount = new BigDecimal(raw).setScale(2, RoundingMode.HALF_UP);
             return amount.compareTo(BigDecimal.ZERO) > 0 ? Optional.of(amount) : Optional.empty();
         } catch (NumberFormatException e) {
             return Optional.empty();

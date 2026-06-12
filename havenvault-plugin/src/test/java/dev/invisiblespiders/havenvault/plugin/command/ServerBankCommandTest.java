@@ -22,6 +22,18 @@ class ServerBankCommandTest {
     }
 
     @Test
+    void parseAmountRejectsAmountsThatNormalizeToZero() {
+        assertThat(ServerBankCommand.parsePositiveAmount("0.004")).isEmpty();
+    }
+
+    @Test
+    void parseAmountNormalizesToTwoDecimalsHalfUp() {
+        Optional<BigDecimal> amount = ServerBankCommand.parsePositiveAmount("10.005");
+
+        assertThat(amount).contains(new BigDecimal("10.01"));
+    }
+
+    @Test
     void joinReasonPreservesWordsAfterStartIndex() {
         String reason = ServerBankCommand.joinReason(
             new String[] {"admin", "serverbank", "add", "100", "opening", "funds"},

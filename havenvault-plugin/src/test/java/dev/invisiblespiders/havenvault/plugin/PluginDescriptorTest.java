@@ -25,7 +25,7 @@ class PluginDescriptorTest {
         assertThat(plugin.getStringList("depend")).containsExactly("HavenCore");
         assertThat(plugin.getStringList("softdepend")).containsExactly("PlaceholderAPI");
 
-        assertCommand(plugin, "hvault", "havenvault");
+        assertCommand(plugin, "hvault", "havenvault", "vault");
         assertCommandPermission(plugin, "hvault", "havenvault.use");
         assertCommand(plugin, "storage", "store");
         assertCommandPermission(plugin, "storage", "havenvault.storage");
