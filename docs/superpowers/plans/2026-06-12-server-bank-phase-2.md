@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add server-bank milestones, milestone interest bonuses, milestone announcements, a player-facing server-bank dialog, and direct bank-balance donations into the server bank.
+**Goal:** Add server-bank milestones, milestone interest bonuses, upward/downward milestone announcements, a player-facing server-bank dialog, and direct bank-balance donations into the server bank.
 
 **Architecture:** Keep milestone calculation pure in a small registry/model package. Extend `ServerBankService` to coordinate bank-funded ledger donations and milestone-crossing detection. Keep Paper dialog code in `dialog/` and all visible text configurable through `gui.yml` and `messages.yml`.
 
@@ -18,7 +18,8 @@ Included:
 - active/next milestone calculation
 - server-bank milestone interest bonus on login accrual
 - `havenvault.serverbank.exempt.interest`
-- milestone announcement when a donation reaches a higher milestone tier
+- milestone announcement when a ledger mutation reaches a higher milestone tier
+- milestone announcement when a ledger mutation drops below the current milestone tier
 - `/serverbank` opening a Paper dialog for players
 - `/bank` button to open the server-bank dialog
 - bank-balance-funded donation dialog with percentage, custom, all, and top-up-to-next-milestone actions
@@ -39,7 +40,8 @@ Create:
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankMilestone.java`: immutable milestone definition.
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankMilestoneSnapshot.java`: active/next milestone calculation result for a balance.
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankMilestones.java`: config parser and pure milestone lookup.
-- `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankDonationResult.java`: service result value containing new balance and reached milestone.
+- `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankMilestoneChange.java`: describes upward or downward active milestone changes.
+- `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankLedgerResult.java`: service result value containing new balance and optional milestone change.
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/dialog/ServerBankDialog.java`: player server-bank Paper dialog and bank-funded donation actions.
 - `havenvault-plugin/src/test/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankMilestonesTest.java`: pure milestone tests.
 - `havenvault-plugin/src/test/java/dev/invisiblespiders/havenvault/plugin/dialog/ServerBankDialogTest.java`: dialog helper/config tests.
@@ -49,8 +51,9 @@ Modify:
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/bank/BankInterestEngine.java`: add additional-rate overload.
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/service/BankServiceImpl.java`: add `accrueForLogin(UUID, BigDecimal)` overload.
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/bank/BankLoginListener.java`: compute milestone bonus, respect exemption, and pass bonus to accrual.
-- `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/service/ServerBankService.java`: inject bank repository and milestones; add bank-funded donation and detailed wallet donation.
+- `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/service/ServerBankService.java`: inject bank repository and milestones; add bank-funded donation, detailed wallet donation, and detailed admin adjustment results.
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/command/ServerBankCommand.java`: no-arg player command opens dialog; wallet donation announces milestone crossings.
+- `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/command/VaultCommand.java`: admin server-bank adjustments announce milestone drops or gains.
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/dialog/BankDialog.java`: show server-bank bonus lines and add server-bank button.
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/menu/GuiSettings.java`: add server-bank dialog and bank bonus settings.
 - `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/HavenVaultPlugin.java`: wire milestones, service constructor, listener, command, and dialogs.
@@ -517,7 +520,8 @@ git commit -m "Apply server bank milestone interest"
 
 **Files:**
 
-- Create: `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankDonationResult.java`
+- Create: `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankMilestoneChange.java`
+- Create: `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankLedgerResult.java`
 - Modify: `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/service/ServerBankService.java`
 - Modify: `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/command/ServerBankCommand.java`
 - Modify: `havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/text/Messages.java`
@@ -533,7 +537,7 @@ Add to `ServerBankServiceTest`:
 void donateFromBankWithdrawsBankBalanceAndIncreasesServerBank() throws Exception {
     bankRepository.applyDeposit(PLAYER_ID, new BigDecimal("100.00"));
 
-    VaultResult<ServerBankDonationResult> result =
+    VaultResult<ServerBankLedgerResult> result =
         service.donateFromBank(PLAYER_ID, "SpiderFriend", new BigDecimal("40.00"));
 
     assertThat(result.succeeded()).isTrue();
@@ -548,12 +552,26 @@ void donateFromBankWithdrawsBankBalanceAndIncreasesServerBank() throws Exception
 void donateFromBankRejectsAmountsAboveBankBalance() throws Exception {
     bankRepository.applyDeposit(PLAYER_ID, new BigDecimal("10.00"));
 
-    VaultResult<ServerBankDonationResult> result =
+    VaultResult<ServerBankLedgerResult> result =
         service.donateFromBank(PLAYER_ID, "SpiderFriend", new BigDecimal("40.00"));
 
     assertThat(result.succeeded()).isFalse();
     assertThat(result.failure()).contains(VaultFailure.INSUFFICIENT_FUNDS);
     assertThat(repository.balance().balance()).isEqualByComparingTo(BigDecimal.ZERO);
+}
+
+@Test
+void adjustDetailedReportsMilestoneDropWhenBalanceFallsBelowTier() {
+    service.adjust(new BigDecimal("125000.00"), "Console", "seed");
+
+    VaultResult<ServerBankLedgerResult> result =
+        service.adjustDetailed(new BigDecimal("-50000.00"), "Console", "event cost");
+
+    assertThat(result.succeeded()).isTrue();
+    ServerBankMilestoneChange change = result.value().orElseThrow().milestoneChange().orElseThrow();
+    assertThat(change.decreased()).isTrue();
+    assertThat(change.previous().map(ServerBankMilestone::id)).contains("community-i");
+    assertThat(change.current()).isEmpty();
 }
 ```
 
@@ -562,10 +580,22 @@ In `setUp`, add:
 ```java
 private BankAccountRepository bankRepository;
 bankRepository = new BankAccountRepository(dataSource);
-service = new ServerBankService(repository, bankRepository, economy, ServerBankMilestones.empty());
+service = new ServerBankService(repository, bankRepository, economy, ServerBankMilestones.from(config(), Logger.getLogger("test")));
 ```
 
 Also execute the V3 bank migration before V5 in the test setup.
+
+Add this helper to `ServerBankServiceTest`:
+
+```java
+private static YamlConfiguration config() {
+    YamlConfiguration config = new YamlConfiguration();
+    config.set("server-bank.milestones.community-i.display-name", "Community Fund I");
+    config.set("server-bank.milestones.community-i.amount", "100000.00");
+    config.set("server-bank.milestones.community-i.interest-bonus", "0.0010");
+    return config;
+}
+```
 
 - [ ] **Step 2: Run service tests to verify RED**
 
@@ -575,11 +605,34 @@ Run:
 .\gradlew.bat -PuseMavenLocal=true :havenvault-plugin:test --tests dev.invisiblespiders.havenvault.plugin.service.ServerBankServiceTest
 ```
 
-Expected: compilation fails because `donateFromBank` and `ServerBankDonationResult` do not exist.
+Expected: compilation fails because `donateFromBank`, `ServerBankLedgerResult`, and `ServerBankMilestoneChange` do not exist.
 
-- [ ] **Step 3: Add donation result record**
+- [ ] **Step 3: Add ledger result records**
 
-Create `ServerBankDonationResult.java`:
+Create `ServerBankMilestoneChange.java`:
+
+```java
+package dev.invisiblespiders.havenvault.plugin.serverbank;
+
+import java.util.Optional;
+
+public record ServerBankMilestoneChange(
+    Optional<ServerBankMilestone> previous,
+    Optional<ServerBankMilestone> current
+) {
+    public boolean increased() {
+        return current.map(ServerBankMilestone::amount).orElse(java.math.BigDecimal.ZERO)
+            .compareTo(previous.map(ServerBankMilestone::amount).orElse(java.math.BigDecimal.ZERO)) > 0;
+    }
+
+    public boolean decreased() {
+        return current.map(ServerBankMilestone::amount).orElse(java.math.BigDecimal.ZERO)
+            .compareTo(previous.map(ServerBankMilestone::amount).orElse(java.math.BigDecimal.ZERO)) < 0;
+    }
+}
+```
+
+Create `ServerBankLedgerResult.java`:
 
 ```java
 package dev.invisiblespiders.havenvault.plugin.serverbank;
@@ -587,9 +640,9 @@ package dev.invisiblespiders.havenvault.plugin.serverbank;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
 import java.util.Optional;
 
-public record ServerBankDonationResult(
+public record ServerBankLedgerResult(
     ServerBankBalanceRecord balance,
-    Optional<ServerBankMilestone> reachedMilestone
+    Optional<ServerBankMilestoneChange> milestoneChange
 ) {}
 ```
 
@@ -630,7 +683,7 @@ public ServerBankMilestoneSnapshot milestoneSnapshot() {
         .orElseGet(() -> milestones.snapshot(BigDecimal.ZERO));
 }
 
-public VaultResult<ServerBankDonationResult> donateDetailed(UUID playerId, String playerName, BigDecimal amount) {
+public VaultResult<ServerBankLedgerResult> donateDetailed(UUID playerId, String playerName, BigDecimal amount) {
     ServerBankMilestoneSnapshot before = milestoneSnapshot();
     VaultResult<ServerBankBalanceRecord> result = donate(playerId, playerName, amount);
     if (!result.succeeded()) {
@@ -638,10 +691,10 @@ public VaultResult<ServerBankDonationResult> donateDetailed(UUID playerId, Strin
     }
     ServerBankBalanceRecord balance = result.value().orElseThrow();
     ServerBankMilestoneSnapshot after = milestones.snapshot(balance.balance());
-    return VaultResult.success(new ServerBankDonationResult(balance, reachedHigherMilestone(before, after)));
+    return VaultResult.success(new ServerBankLedgerResult(balance, milestoneChange(before, after)));
 }
 
-public VaultResult<ServerBankDonationResult> donateFromBank(UUID playerId, String playerName, BigDecimal amount) {
+public VaultResult<ServerBankLedgerResult> donateFromBank(UUID playerId, String playerName, BigDecimal amount) {
     Objects.requireNonNull(playerId, "playerId");
     Objects.requireNonNull(playerName, "playerName");
     Objects.requireNonNull(amount, "amount");
@@ -659,7 +712,7 @@ public VaultResult<ServerBankDonationResult> donateFromBank(UUID playerId, Strin
             ServerBankBalanceRecord balance =
                 repository.recordDonation(playerId, playerName, normalizedAmount, "bank-transfer");
             ServerBankMilestoneSnapshot after = milestones.snapshot(balance.balance());
-            return VaultResult.success(new ServerBankDonationResult(balance, reachedHigherMilestone(before, after)));
+            return VaultResult.success(new ServerBankLedgerResult(balance, milestoneChange(before, after)));
         } catch (SQLException | RuntimeException ledgerFailure) {
             try {
                 bankRepository.applyDeposit(playerId, normalizedAmount);
@@ -676,20 +729,32 @@ public VaultResult<ServerBankDonationResult> donateFromBank(UUID playerId, Strin
         return serverBankError(e);
     }
 }
+
+public VaultResult<ServerBankLedgerResult> adjustDetailed(BigDecimal amount, String actorName, String reason) {
+    ServerBankMilestoneSnapshot before = milestoneSnapshot();
+    VaultResult<ServerBankBalanceRecord> result = adjust(amount, actorName, reason);
+    if (!result.succeeded()) {
+        return VaultResult.failure(result.failure().orElse(VaultFailure.STORAGE_ERROR), result.message());
+    }
+    ServerBankBalanceRecord balance = result.value().orElseThrow();
+    ServerBankMilestoneSnapshot after = milestones.snapshot(balance.balance());
+    return VaultResult.success(new ServerBankLedgerResult(balance, milestoneChange(before, after)));
+}
 ```
 
 Add helper:
 
 ```java
-private static Optional<ServerBankMilestone> reachedHigherMilestone(
+private static Optional<ServerBankMilestoneChange> milestoneChange(
     ServerBankMilestoneSnapshot before,
     ServerBankMilestoneSnapshot after
 ) {
-    return after.active().filter(active ->
-        before.active().map(ServerBankMilestone::amount)
-            .map(previous -> active.amount().compareTo(previous) > 0)
-            .orElse(true)
-    );
+    Optional<ServerBankMilestone> previous = before.active();
+    Optional<ServerBankMilestone> current = after.active();
+    if (previous.map(ServerBankMilestone::id).equals(current.map(ServerBankMilestone::id))) {
+        return Optional.empty();
+    }
+    return Optional.of(new ServerBankMilestoneChange(previous, current));
 }
 ```
 
@@ -705,30 +770,68 @@ public Component component(String path, String fallback, Map<String, String> var
 
 Do not add a hard Bukkit dependency to `Messages`; the caller should decide where to send/broadcast.
 
-- [ ] **Step 6: Update `/serverbank deposit` to announce milestones**
+- [ ] **Step 6: Update player and admin server-bank commands to announce milestone changes**
 
 Change `ServerBankCommand` constructor to accept `org.bukkit.Server`, `MoneyFormatter`, and use `donateDetailed`.
 
 After a successful donation:
 
 ```java
-result.value().ifPresent(donation -> {
-    ServerBankBalanceRecord balance = donation.balance();
+result.value().ifPresent(ledgerResult -> {
+    ServerBankBalanceRecord balance = ledgerResult.balance();
     messages.send(player, "server-bank.deposit-success", "...", vars);
-    donation.reachedMilestone().ifPresent(milestone ->
-        server.broadcast(messages.component(
-            "server-bank.milestone-reached",
-            "&6Server Bank milestone reached: &f{milestone}&6! Everyone earned &f{milestone_bonus_percent}%&6 bonus bank interest.",
-            milestoneVars(milestone)
-        )));
+    announceMilestoneChange(ledgerResult.milestoneChange());
 });
 ```
 
-Use `MoneyFormatter` for amount/balance placeholders and a `percent` helper for the bonus:
+Add a shared announcement helper that can be reused by `ServerBankDialog` and `VaultCommand`:
+
+```java
+public static void announceMilestoneChange(
+    Server server,
+    Messages messages,
+    Optional<ServerBankMilestoneChange> change
+) {
+    change.ifPresent(value -> {
+        if (value.increased()) {
+            value.current().ifPresent(milestone -> server.broadcast(messages.component(
+                "server-bank.milestone-reached",
+                "&6Server Bank milestone reached: &f{milestone}&6! Everyone earned &f{milestone_bonus_percent}%&6 bonus bank interest.",
+                milestoneVars(milestone, value.current())
+            )));
+        } else if (value.decreased()) {
+            ServerBankMilestone lost = value.previous().orElseThrow();
+            server.broadcast(messages.component(
+                "server-bank.milestone-lost",
+                "&cServer Bank dropped below &f{milestone}&c. Current server-bank bonus: &f{current_bonus_percent}%&c.",
+                milestoneVars(lost, value.current())
+            ));
+        }
+    });
+}
+```
+
+Change `VaultCommand#handleAdminServerBankAdjustment(...)` to call `serverBankService.adjustDetailed(...)` instead of `adjust(...)`, send the existing admin response from `ledgerResult.balance()`, then call the same announcement helper. This is what announces drops caused by admin removals in Phase 2. Future vote/event cost deductions should use the same detailed result pattern.
+
+Use `MoneyFormatter` for amount/balance placeholders and a `percent` helper for bonus placeholders:
 
 ```java
 private static String percent(BigDecimal rate) {
     return rate.multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString();
+}
+
+private static Map<String, String> milestoneVars(
+    ServerBankMilestone milestone,
+    Optional<ServerBankMilestone> current
+) {
+    return Map.of(
+        "milestone", milestone.displayName(),
+        "milestone_bonus", milestone.interestBonus().toPlainString(),
+        "milestone_bonus_percent", percent(milestone.interestBonus()),
+        "current_milestone", current.map(ServerBankMilestone::displayName).orElse("None"),
+        "current_bonus", current.map(ServerBankMilestone::interestBonus).orElse(BigDecimal.ZERO).toPlainString(),
+        "current_bonus_percent", percent(current.map(ServerBankMilestone::interestBonus).orElse(BigDecimal.ZERO))
+    );
 }
 ```
 
@@ -741,6 +844,7 @@ server-bank:
   insufficient-bank: "&cInsufficient bank balance."
   bank-transfer-success: "&aMoved &f{amount}&a from your bank to the server bank. Server bank: &f{server_bank_balance}"
   milestone-reached: "&6Server Bank milestone reached: &f{milestone}&6! Everyone earned &f{milestone_bonus_percent}%&6 bonus bank interest."
+  milestone-lost: "&cServer Bank dropped below &f{milestone}&c. Current server-bank bonus: &f{current_bonus_percent}%&c."
 ```
 
 - [ ] **Step 8: Run service tests**
@@ -758,7 +862,7 @@ Expected: `BUILD SUCCESSFUL`.
 Run:
 
 ```powershell
-git add havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankDonationResult.java havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/service/ServerBankService.java havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/command/ServerBankCommand.java havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/text/Messages.java havenvault-plugin/src/main/resources/messages.yml havenvault-plugin/src/test/java/dev/invisiblespiders/havenvault/plugin/service/ServerBankServiceTest.java
+git add havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankMilestoneChange.java havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/serverbank/ServerBankLedgerResult.java havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/service/ServerBankService.java havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/command/ServerBankCommand.java havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/command/VaultCommand.java havenvault-plugin/src/main/java/dev/invisiblespiders/havenvault/plugin/text/Messages.java havenvault-plugin/src/main/resources/messages.yml havenvault-plugin/src/test/java/dev/invisiblespiders/havenvault/plugin/service/ServerBankServiceTest.java
 git commit -m "Add server bank funded donations"
 ```
 
@@ -1038,11 +1142,11 @@ public final class ServerBankDialog {
 `doDonate(...)` should call:
 
 ```java
-VaultResult<ServerBankDonationResult> result =
+VaultResult<ServerBankLedgerResult> result =
     serverBankService.donateFromBank(player.getUniqueId(), player.getName(), amount);
 ```
 
-On success send `server-bank.bank-transfer-success`, broadcast `server-bank.milestone-reached` if `reachedMilestone` is present, then reopen the server-bank dialog.
+On success send `server-bank.bank-transfer-success`, call the shared milestone announcement helper with `ledgerResult.milestoneChange()`, then reopen the server-bank dialog.
 
 - [ ] **Step 5: Wire `/serverbank` no-arg behavior**
 
@@ -1179,6 +1283,7 @@ assertPermission(pluginDescriptor, "havenvault.serverbank.exempt.interest");
 assertThat(config.getConfigurationSection("server-bank.milestones")).isNotNull();
 assertMessage(messages, "server-bank.bank-transfer-success");
 assertMessage(messages, "server-bank.milestone-reached");
+assertMessage(messages, "server-bank.milestone-lost");
 ```
 
 Add README documentation strings:
@@ -1303,7 +1408,7 @@ Open a draft PR titled:
 PR body should include:
 
 - milestones and interest bonus summary
-- milestone announcement behavior
+- upward and downward milestone announcement behavior
 - `/serverbank` dialog summary
 - `/bank` direct bank-to-server-bank transfer summary
 - test commands from this task

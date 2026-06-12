@@ -76,7 +76,7 @@ Milestone rules:
 
 Milestone calculation should be pure and testable. The milestone registry should not touch Bukkit state.
 
-When a donation causes the server bank to reach a higher milestone than it had before the donation, HavenVault broadcasts a configurable server announcement. The announcement should name the milestone and explain what players earned from it, such as the new server-bank interest bonus. Announcements only fire when the active milestone increases; they do not fire repeatedly while the balance remains within the same milestone tier, and they do not fire when admin removal drops the bank below a milestone.
+When a ledger mutation changes the active milestone tier, HavenVault broadcasts a configurable server announcement. Upward announcements should name the milestone and explain what players earned from it, such as the new server-bank interest bonus. Downward announcements should name the milestone that was lost and explain the new active bonus, including zero when no milestone remains active. Announcements only fire when the active milestone tier changes; they do not fire repeatedly while the balance remains within the same tier.
 
 ## Interest Bonus
 
@@ -165,5 +165,6 @@ Phase 2 tests should cover:
 - bank-to-server-bank transfer success
 - bank-to-server-bank transfer rejecting amounts above the player's bank balance
 - compensation when server-bank ledger write fails after bank withdrawal
-- milestone announcement broadcasting only when a donation reaches a higher milestone tier
+- milestone announcement broadcasting when a ledger mutation reaches a higher milestone tier
+- milestone announcement broadcasting when a ledger mutation drops below the current milestone tier
 - config/message/gui defaults and plugin descriptor permission coverage
