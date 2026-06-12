@@ -19,17 +19,20 @@ public final class GuiSettings {
     public final StorageGui storage;
     public final ArmoryGui armory;
     public final BankDialogSettings bankDialog;
+    public final ServerBankDialogSettings serverBankDialog;
     public final VaultDialogSettings vaultDialog;
 
     private GuiSettings(
         StorageGui storage,
         ArmoryGui armory,
         BankDialogSettings bankDialog,
+        ServerBankDialogSettings serverBankDialog,
         VaultDialogSettings vaultDialog
     ) {
         this.storage = storage;
         this.armory = armory;
         this.bankDialog = bankDialog;
+        this.serverBankDialog = serverBankDialog;
         this.vaultDialog = vaultDialog;
     }
 
@@ -43,11 +46,13 @@ public final class GuiSettings {
         ConfigurationSection armorySec = gui != null ? gui.getConfigurationSection("armory") : null;
         ConfigurationSection dialogsSec = gui != null ? gui.getConfigurationSection("dialogs") : null;
         ConfigurationSection bankSec = dialogsSec != null ? dialogsSec.getConfigurationSection("bank") : null;
+        ConfigurationSection serverBankSec = dialogsSec != null ? dialogsSec.getConfigurationSection("server-bank") : null;
         ConfigurationSection vaultSec = dialogsSec != null ? dialogsSec.getConfigurationSection("vault") : null;
         return new GuiSettings(
             StorageGui.from(storageSec, formatter),
             ArmoryGui.from(armorySec, formatter),
             BankDialogSettings.from(bankSec, formatter),
+            ServerBankDialogSettings.from(serverBankSec, formatter),
             VaultDialogSettings.from(vaultSec, formatter)
         );
     }
@@ -370,6 +375,7 @@ public final class GuiSettings {
         public final String depositLabel;
         public final String withdrawLabel;
         public final String upgradesLabel;
+        public final String serverBankLabel;
         public final String closeLabel;
         public final String backLabel;
         public final String confirmLabel;
@@ -377,6 +383,8 @@ public final class GuiSettings {
         public final String depositTitle;
         public final String withdrawTitle;
         public final String remainingCapLine;
+        public final String serverBankLine;
+        public final String bonusInterestLine;
         public final String presetAllLabel;
         public final String upgradesTitle;
         public final String upgradesLegend;
@@ -404,6 +412,7 @@ public final class GuiSettings {
             this.depositLabel = str(sec, "deposit-label", "Deposit");
             this.withdrawLabel = str(sec, "withdraw-label", "Withdraw");
             this.upgradesLabel = str(sec, "upgrades-label", "Upgrades");
+            this.serverBankLabel = str(sec, "server-bank-label", "Server Bank");
             this.closeLabel = str(sec, "close-label", "Close");
             this.backLabel = str(sec, "back-label", "<- Back");
             this.confirmLabel = str(sec, "confirm-label", "Confirm");
@@ -411,6 +420,8 @@ public final class GuiSettings {
             this.depositTitle = str(sec, "deposit-title", "Deposit");
             this.withdrawTitle = str(sec, "withdraw-title", "Withdraw");
             this.remainingCapLine = str(sec, "remaining-cap-line", "Remaining cap: {remaining}");
+            this.serverBankLine = str(sec, "server-bank-line", "Server Bank: {server_bank}");
+            this.bonusInterestLine = str(sec, "bonus-interest-line", "Server bonus: {bonus_rate}");
             this.presetAllLabel = str(sec, "preset-all-label", "All");
             this.upgradesTitle = str(sec, "upgrades-title", "Upgrades");
             this.upgradesLegend = str(sec, "upgrades-legend", "owned = owned   available = available   locked = requirements not met");
@@ -449,6 +460,50 @@ public final class GuiSettings {
 
         public String formatInterest(Player viewer, String rate, String streak) {
             return formatter.render(viewer, interestLine, Map.of("rate", rate, "streak", streak));
+        }
+    }
+
+    public static final class ServerBankDialogSettings {
+        public final String title;
+        public final String bankBalanceLine;
+        public final String serverBalanceLine;
+        public final String nextMilestoneLine;
+        public final String maxMilestoneLine;
+        public final String bonusInterestLine;
+        public final String deposit10Label;
+        public final String deposit25Label;
+        public final String deposit50Label;
+        public final String depositAllLabel;
+        public final String topUpLabel;
+        public final String customAmountLabel;
+        public final String confirmLabel;
+        public final String backLabel;
+        private final TextFormatter formatter;
+
+        private ServerBankDialogSettings(ConfigurationSection sec, TextFormatter formatter) {
+            this.title = str(sec, "title", "Server Bank");
+            this.bankBalanceLine = str(sec, "bank-balance-line", "Your bank: {bank_balance}");
+            this.serverBalanceLine = str(sec, "server-balance-line", "Server bank: {server_bank}");
+            this.nextMilestoneLine = str(sec, "next-milestone-line", "Next: {next_milestone} ({remaining} remaining)");
+            this.maxMilestoneLine = str(sec, "max-milestone-line", "All milestones reached.");
+            this.bonusInterestLine = str(sec, "bonus-interest-line", "Active bonus interest: {bonus_rate}");
+            this.deposit10Label = str(sec, "deposit-10-label", "10%");
+            this.deposit25Label = str(sec, "deposit-25-label", "25%");
+            this.deposit50Label = str(sec, "deposit-50-label", "50%");
+            this.depositAllLabel = str(sec, "deposit-all-label", "All");
+            this.topUpLabel = str(sec, "top-up-label", "Top Up Goal");
+            this.customAmountLabel = str(sec, "custom-amount-label", "Custom Amount");
+            this.confirmLabel = str(sec, "confirm-label", "Confirm");
+            this.backLabel = str(sec, "back-label", "<- Bank");
+            this.formatter = formatter;
+        }
+
+        public static ServerBankDialogSettings from(ConfigurationSection sec, TextFormatter formatter) {
+            return new ServerBankDialogSettings(sec, formatter);
+        }
+
+        public Component component(Player viewer, String template, Map<String, String> vars) {
+            return formatter.component(viewer, template, vars);
         }
     }
 

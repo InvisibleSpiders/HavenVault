@@ -7,12 +7,15 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupManager;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupSystemResult;
+import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.dialog.VaultNavDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankAnnouncements;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankLedgerResult;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.io.IOException;
@@ -38,6 +41,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     private final HavenVaultBankService bankService;
     private final ServerBankService serverBankService;
     private final HavenVaultArmoryService armoryService;
+    private final MoneyFormatter moneyFormatter;
     private final Supplier<UpgradeRegistry> upgradeRegistry;
     private final Supplier<GuiSettings.VaultDialogSettings> vaultDialogSettings;
     private final Function<String, Optional<UUID>> playerResolver;
@@ -50,6 +54,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         HavenVaultBankService bankService,
         ServerBankService serverBankService,
         HavenVaultArmoryService armoryService,
+        MoneyFormatter moneyFormatter,
         Supplier<UpgradeRegistry> upgradeRegistry,
         Supplier<GuiSettings.VaultDialogSettings> vaultDialogSettings,
         Function<String, Optional<UUID>> playerResolver,
@@ -61,6 +66,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         this.bankService = bankService;
         this.serverBankService = serverBankService;
         this.armoryService = armoryService;
+        this.moneyFormatter = moneyFormatter;
         this.upgradeRegistry = upgradeRegistry;
         this.vaultDialogSettings = vaultDialogSettings;
         this.playerResolver = playerResolver;
@@ -85,6 +91,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             bankService,
             null,
             armoryService,
+            null,
             upgradeRegistry,
             vaultDialogSettings,
             playerResolver,
@@ -386,21 +393,25 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             return;
         }
         BigDecimal adjustment = remove ? amount.get().negate() : amount.get();
-        VaultResult<ServerBankBalanceRecord> result = serverBankService.adjust(
+        VaultResult<ServerBankLedgerResult> result = serverBankService.adjustDetailed(
             adjustment,
             sender.getName(),
             ServerBankCommand.joinReason(args, 4)
         );
         if (result.succeeded()) {
-            result.value().ifPresent(balance -> messages.send(
-                sender,
-                "admin.server-bank.adjusted",
-                "Server bank adjusted by {amount}. Balance: {balance}",
-                Map.of(
-                    "amount", adjustment.toPlainString(),
-                    "balance", balance.balance().toPlainString()
-                )
-            ));
+            result.value().ifPresent(ledger -> {
+                messages.send(
+                    sender,
+                    "admin.server-bank.adjusted",
+                    "Server bank adjusted by {amount}. Balance: {balance}",
+                    Map.of(
+                        "amount", adjustment.toPlainString(),
+                        "balance", ledger.balance().balance().toPlainString()
+                    )
+                );
+                ServerBankAnnouncements.announce(
+                    plugin.getServer(), messages, moneyFormatter, ledger.milestoneChange());
+            });
         } else {
             sendFailed(sender, result);
         }

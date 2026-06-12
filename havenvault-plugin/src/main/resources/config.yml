@@ -47,6 +47,19 @@ bank:
 
 server-bank:
   enabled: true
+  milestones:
+    starter:
+      display-name: "Starter Fund"
+      amount: "10000.00"
+      bonus-interest-rate: "0.0010"
+    generous:
+      display-name: "Generous Fund"
+      amount: "50000.00"
+      bonus-interest-rate: "0.0025"
+    community:
+      display-name: "Community Fund"
+      amount: "250000.00"
+      bonus-interest-rate: "0.0050"
 
 upgrades:
   bank-cap-1:

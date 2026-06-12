@@ -66,6 +66,18 @@ class BankInterestEngineTest {
     }
 
     @Test
+    void serverBankBonusAddsOnTopOfPersonalRate() {
+        BankInterestEngine engine = engineFor(LocalDate.of(2026, 6, 10));
+        BankAccountRecord acc = account(new BigDecimal("1000.00"), 40,
+            new BigDecimal("0.0400"), LocalDate.of(2026, 6, 9));
+
+        AccrualResult result = engine.compute(acc, new BigDecimal("0.0100"));
+
+        assertThat(result.newRateModifier()).isEqualByComparingTo(new BigDecimal("0.0400"));
+        assertThat(result.interest()).isEqualByComparingTo(new BigDecimal("60.00"));
+    }
+
+    @Test
     void streakAccumulatesRateModifierOverDays() {
         LocalDate day1 = LocalDate.of(2026, 6, 10);
         LocalDate day2 = LocalDate.of(2026, 6, 11);

@@ -42,6 +42,7 @@ class PluginDescriptorTest {
         assertPermission(pluginDescriptor, "havenvault.storage");
         assertPermission(pluginDescriptor, "havenvault.bank");
         assertPermission(pluginDescriptor, "havenvault.serverbank");
+        assertPermission(pluginDescriptor, "havenvault.serverbank.exempt.interest");
         assertPermission(pluginDescriptor, "havenvault.armory");
         assertPermission(pluginDescriptor, "havenvault.admin.storage");
         assertPermission(pluginDescriptor, "havenvault.admin.bank");
@@ -105,6 +106,7 @@ class PluginDescriptorTest {
         assertThat(config.getString("bank.rates.daily-interest")).isNotBlank();
         assertThat(config.getString("bank.caps.max-balance")).isNotBlank();
         assertThat(config.getBoolean("server-bank.enabled")).isTrue();
+        assertThat(config.getConfigurationSection("server-bank.milestones")).isNotNull();
         assertThat(config.getString("date.timezone")).isEqualTo("system");
 
         assertThat(config.getConfigurationSection("armory")).isNotNull();
@@ -122,6 +124,9 @@ class PluginDescriptorTest {
         assertMessage(messages, "bank.interest-collected");
         assertMessage(messages, "bank.login-collection");
         assertMessage(messages, "server-bank.deposit-success");
+        assertMessage(messages, "server-bank.bank-transfer-success");
+        assertMessage(messages, "server-bank.milestone-reached");
+        assertMessage(messages, "server-bank.milestone-lost");
         assertMessage(messages, "storage.blacklisted");
         assertMessage(messages, "storage.occupied");
         assertMessage(messages, "storage.full");

@@ -7,6 +7,9 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestoneSnapshot;
+import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -38,6 +41,22 @@ public final class BankDialog {
         GuiSettings.BankDialogSettings settings,
         Messages messages
     ) {
+        show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
+            null, settings, null, messages);
+    }
+
+    public static void show(
+        Player player,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        ServerBankService serverBankService,
+        GuiSettings.BankDialogSettings settings,
+        GuiSettings.ServerBankDialogSettings serverBankSettings,
+        Messages messages
+    ) {
         BankAccountView account = bankService.account(player.getUniqueId());
 
         BigDecimal wallet = economy != null
@@ -50,12 +69,28 @@ public final class BankDialog {
             .multiply(BigDecimal.valueOf(100))
             .stripTrailingZeros().toPlainString();
         String streakStr = String.valueOf(account.streakDays());
+        BigDecimal serverBankBalance = BigDecimal.ZERO;
+        String bonusRate = "0%";
+        if (serverBankService != null) {
+            serverBankBalance = serverBankService.balance()
+                .value()
+                .map(ServerBankBalanceRecord::balance)
+                .orElse(BigDecimal.ZERO);
+            ServerBankMilestoneSnapshot snapshot = serverBankService.milestoneSnapshot();
+            bonusRate = snapshot.bonusInterestRate()
+                .multiply(BigDecimal.valueOf(100))
+                .stripTrailingZeros()
+                .toPlainString() + "%";
+        }
         Map<String, String> walletVars = new HashMap<>();
         walletVars.put("wallet", walletStr);
         walletVars.put("wallet_raw", economy != null ? moneyFormatter.raw(wallet) : "unavailable");
         Map<String, String> balanceVars = new HashMap<>();
         moneyFormatter.putVars(balanceVars, "balance", account.balance());
         moneyFormatter.putVars(balanceVars, "cap", account.balanceCap());
+        Map<String, String> serverBankVars = new HashMap<>();
+        moneyFormatter.putVars(serverBankVars, "server_bank", serverBankBalance);
+        serverBankVars.put("bonus_rate", bonusRate);
 
         ClickCallback.Options opts = oneTimeOpts();
 
@@ -86,6 +121,15 @@ public final class BankDialog {
             }, opts))
             .build();
 
+        ActionButton serverBankBtn = ActionButton.builder(
+                settings.component(player, settings.serverBankLabel, Map.of()).color(NamedTextColor.YELLOW))
+            .action(DialogAction.customClick((view, audience) -> {
+                if (!(audience instanceof Player p) || serverBankService == null || serverBankSettings == null) return;
+                ServerBankDialog.show(p, bankService, storageService, economy, serverBankService, moneyFormatter,
+                    upgradeRegistry, settings, serverBankSettings, messages);
+            }, opts))
+            .build();
+
         ActionButton closeBtn = ActionButton.builder(settings.component(player, settings.closeLabel, Map.of()))
             .action(DialogAction.customClick((view, audience) -> {
                 if (audience instanceof Player p) p.closeDialog();
@@ -95,18 +139,33 @@ public final class BankDialog {
         Dialog dialog = Dialog.create(factory ->
             factory.empty()
                 .base(DialogBase.builder(settings.component(player, settings.title, Map.of()))
-                    .body(List.of(
+                    .body(serverBankService == null ? List.of(
                         DialogBody.plainMessage(settings.component(player, settings.walletLine,
                             walletVars)),
                         DialogBody.plainMessage(settings.component(player, settings.balanceLine,
                             balanceVars)),
                         DialogBody.plainMessage(settings.component(player, settings.interestLine,
                             Map.of("rate", rateStr, "streak", streakStr)))
+                    ) : List.of(
+                        DialogBody.plainMessage(settings.component(player, settings.walletLine,
+                            walletVars)),
+                        DialogBody.plainMessage(settings.component(player, settings.balanceLine,
+                            balanceVars)),
+                        DialogBody.plainMessage(settings.component(player, settings.interestLine,
+                            Map.of("rate", rateStr, "streak", streakStr))),
+                        DialogBody.plainMessage(settings.component(player, settings.serverBankLine,
+                            serverBankVars)),
+                        DialogBody.plainMessage(settings.component(player, settings.bonusInterestLine,
+                            serverBankVars))
                     ))
                     .afterAction(DialogBase.DialogAfterAction.CLOSE)
                     .build())
                 .type(DialogType.multiAction(
-                    List.of(depositBtn, withdrawBtn, upgradesBtn), closeBtn, 2))
+                    serverBankService == null
+                        ? List.of(depositBtn, withdrawBtn, upgradesBtn)
+                        : List.of(depositBtn, withdrawBtn, upgradesBtn, serverBankBtn),
+                    closeBtn,
+                    2))
         );
 
         player.showDialog(dialog);
