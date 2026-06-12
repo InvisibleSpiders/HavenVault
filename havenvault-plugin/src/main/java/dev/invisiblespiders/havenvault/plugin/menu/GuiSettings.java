@@ -141,6 +141,76 @@ public final class GuiSettings {
         }
     }
 
+    public enum PageListMode {
+        FIRST_SLOTS,
+        FULLEST_SLOTS,
+        MOST_STORED_ITEMS;
+
+        static PageListMode from(String raw) {
+            if (raw == null || raw.isBlank()) return FIRST_SLOTS;
+            String normalized = raw.trim()
+                .replace('-', '_')
+                .replace(' ', '_')
+                .toUpperCase();
+            if (normalized.equals("MOST_USED_ITEMS") || normalized.equals("MOST_USED")) {
+                return MOST_STORED_ITEMS;
+            }
+            try {
+                return PageListMode.valueOf(normalized);
+            } catch (IllegalArgumentException exception) {
+                return FIRST_SLOTS;
+            }
+        }
+    }
+
+    public record PageListConfig(
+        PageListMode mode,
+        int limit,
+        String lineFormat,
+        String separator,
+        String overflowFormat,
+        TextFormatter formatter
+    ) {
+        static PageListConfig from(ConfigurationSection sec, TextFormatter formatter) {
+            if (sec == null) {
+                return defaults(formatter);
+            }
+            return new PageListConfig(
+                PageListMode.from(sec.getString("mode", "first-slots")),
+                Math.max(0, sec.getInt("limit", 10)),
+                sec.getString("line-format", "&7{item_name}"),
+                sec.getString("separator", "&8-----"),
+                sec.getString("overflow-format", "&8...and {remaining} more"),
+                formatter
+            );
+        }
+
+        private static PageListConfig defaults(TextFormatter formatter) {
+            return new PageListConfig(
+                PageListMode.FIRST_SLOTS,
+                10,
+                "&7{item_name}",
+                "&8-----",
+                "&8...and {remaining} more",
+                formatter
+            );
+        }
+
+        String line(Player viewer, Map<String, String> vars) {
+            return formatter.render(viewer, lineFormat, vars);
+        }
+
+        String separator(Player viewer) {
+            return formatter.render(viewer, separator, Map.of());
+        }
+
+        String overflow(Player viewer, int remaining) {
+            return formatter.render(viewer, overflowFormat, Map.of(
+                "remaining", String.valueOf(remaining)
+            ));
+        }
+    }
+
     public static final class StorageGui {
         public static final int SLOTS_PER_PAGE = 45;
         static final int INVENTORY_SIZE = 54;
@@ -151,6 +221,7 @@ public final class GuiSettings {
         public final ButtonConfig slotItem;
         public final ButtonConfig pageIcon;
         public final ButtonConfig currentPageIcon;
+        public final PageListConfig pageList;
         private final TextFormatter formatter;
 
         public StorageGui(
@@ -160,6 +231,7 @@ public final class GuiSettings {
             ButtonConfig slotItem,
             ButtonConfig pageIcon,
             ButtonConfig currentPageIcon,
+            PageListConfig pageList,
             TextFormatter formatter
         ) {
             this.titleTemplate = titleTemplate;
@@ -168,6 +240,7 @@ public final class GuiSettings {
             this.slotItem = slotItem;
             this.pageIcon = pageIcon;
             this.currentPageIcon = currentPageIcon;
+            this.pageList = pageList;
             this.formatter = formatter;
         }
 
@@ -201,6 +274,7 @@ public final class GuiSettings {
                     Material.CHEST, "&7Page {page}", List.of(), formatter),
                 ButtonConfig.from(sec(sec, "current-page-icon"),
                     Material.ENDER_CHEST, "&fPage {page} &8(current)", List.of(), formatter),
+                PageListConfig.from(sec(sec, "page-list"), formatter),
                 formatter
             );
         }

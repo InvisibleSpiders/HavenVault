@@ -4,6 +4,8 @@ import dev.invisiblespiders.havenvault.api.model.StorageSlotView;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,7 +21,6 @@ public final class StorageMenu {
 
     private static final int BOTTOM_ROW_START = GuiSettings.StorageGui.SLOTS_PER_PAGE;
     private static final int BOTTOM_ROW_SIZE  = GuiSettings.StorageGui.INVENTORY_SIZE - BOTTOM_ROW_START;
-    private static final int MAX_LORE_ITEMS   = 10;
 
     private StorageMenu() {}
 
@@ -36,7 +37,6 @@ public final class StorageMenu {
             holder, GuiSettings.StorageGui.INVENTORY_SIZE, gui.title(player, safePage + 1, total));
         holder.setInventory(inv);
 
-        // Fill item rows
         int offset = safePage * GuiSettings.StorageGui.SLOTS_PER_PAGE;
         List<StorageSlotView> pageSlots = allSlots.subList(
             Math.min(offset, allSlots.size()),
@@ -49,12 +49,12 @@ public final class StorageMenu {
             inv.setItem(i, gui.filler.build(player));
         }
 
-        // Fill bottom row with fillers, then overlay page icons
         for (int i = BOTTOM_ROW_START; i < GuiSettings.StorageGui.INVENTORY_SIZE; i++) {
             inv.setItem(i, gui.filler.build(player));
         }
         int displayCount = Math.min(total, BOTTOM_ROW_SIZE);
-        int startPage, startSlot;
+        int startPage;
+        int startSlot;
         if (total <= BOTTOM_ROW_SIZE) {
             startPage = 0;
             startSlot = BOTTOM_ROW_START + (BOTTOM_ROW_SIZE - total) / 2;
@@ -76,31 +76,29 @@ public final class StorageMenu {
     ) {
         boolean isCurrent = page == currentPage;
         GuiSettings.ButtonConfig config = isCurrent ? gui.currentPageIcon : gui.pageIcon;
-        Material mat = isCurrent ? Material.ENDER_CHEST : Material.CHEST;
-        ItemStack icon = config.buildWith(player, mat, Map.of(
+        ItemStack icon = config.buildWith(player, pageIconMaterial(isCurrent, gui), Map.of(
             "page", String.valueOf(page + 1),
             "total_pages", String.valueOf(totalPages)
         ));
 
         int start = page * GuiSettings.StorageGui.SLOTS_PER_PAGE;
         int end = Math.min(start + GuiSettings.StorageGui.SLOTS_PER_PAGE, allSlots.size());
-        List<String> itemLines = allSlots.subList(start, end).stream()
-            .filter(s -> s.itemFingerprint().isPresent() && s.quantity() > 0)
-            .map(s -> "§7" + s.itemBlob()
-                .map(ItemIdentity::fromBlob)
-                .map(StorageMenu::friendlyName)
-                .orElse("Unknown"))
-            .toList();
+        PageListRender pageList = renderPageList(
+            player,
+            pageListEntries(allSlots.subList(start, end)),
+            gui.pageList
+        );
 
-        if (!itemLines.isEmpty()) {
+        if (!pageList.lines().isEmpty()) {
             ItemMeta meta = icon.getItemMeta();
             if (meta != null) {
                 List<String> lore = new ArrayList<>(meta.getLore() != null ? meta.getLore() : List.of());
-                if (!lore.isEmpty()) lore.add("§8─────");
-                int shown = Math.min(itemLines.size(), MAX_LORE_ITEMS);
-                lore.addAll(itemLines.subList(0, shown));
-                if (itemLines.size() > MAX_LORE_ITEMS) {
-                    lore.add("§8...and " + (itemLines.size() - MAX_LORE_ITEMS) + " more");
+                if (!lore.isEmpty() && !gui.pageList.separator().isBlank()) {
+                    lore.add(gui.pageList.separator(player));
+                }
+                lore.addAll(pageList.lines());
+                if (pageList.remaining() > 0 && !gui.pageList.overflowFormat().isBlank()) {
+                    lore.add(gui.pageList.overflow(player, pageList.remaining()));
                 }
                 meta.setLore(lore);
                 icon.setItemMeta(meta);
@@ -108,6 +106,74 @@ public final class StorageMenu {
         }
         return icon;
     }
+
+    static Material pageIconMaterial(boolean isCurrent, GuiSettings.StorageGui gui) {
+        return isCurrent ? gui.currentPageIcon.material() : gui.pageIcon.material();
+    }
+
+    static PageListRender renderPageList(
+        Player player, List<PageListEntry> entries, GuiSettings.PageListConfig config
+    ) {
+        List<PageListEntry> ordered = switch (config.mode()) {
+            case FIRST_SLOTS -> entries.stream()
+                .sorted(Comparator.comparingInt(PageListEntry::slotIndex))
+                .toList();
+            case FULLEST_SLOTS -> entries.stream()
+                .sorted(Comparator.comparingLong(PageListEntry::quantity).reversed()
+                    .thenComparingInt(PageListEntry::slotIndex))
+                .toList();
+            case MOST_STORED_ITEMS -> aggregateByItem(entries).stream()
+                .sorted(Comparator.comparingLong(PageListEntry::quantity).reversed()
+                    .thenComparingInt(PageListEntry::slotIndex))
+                .toList();
+        };
+
+        int shown = Math.min(config.limit(), ordered.size());
+        List<String> lines = ordered.subList(0, shown).stream()
+            .map(entry -> config.line(player, Map.of(
+                "slot_index", String.valueOf(entry.slotIndex()),
+                "item_name", entry.itemName(),
+                "quantity", String.valueOf(entry.quantity())
+            )))
+            .toList();
+        return new PageListRender(lines, ordered.size() - shown);
+    }
+
+    private static List<PageListEntry> pageListEntries(List<StorageSlotView> slots) {
+        return slots.stream()
+            .filter(slot -> slot.itemFingerprint().isPresent() && slot.quantity() > 0)
+            .map(slot -> new PageListEntry(
+                slot.slotIndex(),
+                slot.itemFingerprint().orElse(""),
+                slot.itemBlob()
+                    .map(ItemIdentity::fromBlob)
+                    .map(StorageMenu::friendlyName)
+                    .orElse("Unknown"),
+                slot.quantity()
+            ))
+            .toList();
+    }
+
+    private static List<PageListEntry> aggregateByItem(List<PageListEntry> entries) {
+        Map<String, PageListEntry> aggregate = new LinkedHashMap<>();
+        for (PageListEntry entry : entries) {
+            aggregate.merge(
+                entry.fingerprint(),
+                entry,
+                (left, right) -> new PageListEntry(
+                    left.slotIndex(),
+                    left.fingerprint(),
+                    left.itemName(),
+                    left.quantity() + right.quantity()
+                )
+            );
+        }
+        return List.copyOf(aggregate.values());
+    }
+
+    record PageListEntry(int slotIndex, String fingerprint, String itemName, long quantity) {}
+
+    record PageListRender(List<String> lines, int remaining) {}
 
     private static ItemStack slotItem(Player player, StorageSlotView slot, GuiSettings.StorageGui gui) {
         if (slot.itemFingerprint().isEmpty() || slot.quantity() == 0) {

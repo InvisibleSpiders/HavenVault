@@ -8,6 +8,7 @@ import dev.invisiblespiders.havenvault.plugin.storage.ItemIdentity;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -95,23 +96,60 @@ public final class StorageMenuListener implements Listener {
             return;
         }
 
-        // LEFT = one stack (64), SHIFT = all stored
+        Optional<ItemStack> storedItem = slotView.itemBlob().map(ItemIdentity::fromBlob);
+        if (storedItem.isEmpty()) {
+            messages.send(player, "storage.withdraw-failed", "&cWithdraw failed: {reason}",
+                Map.of("reason", "Stored item is unavailable."));
+            return;
+        }
+
+        ItemStack prototype = storedItem.get();
+        int maxStackSize = Math.max(1, prototype.getMaxStackSize());
         boolean isShift = event.isShiftClick();
-        long toWithdraw = isShift ? slotView.quantity() : Math.min(64L, slotView.quantity());
-        int freeSpace = countFreeInventorySpace(player, (int) Math.min(toWithdraw, Integer.MAX_VALUE));
+        long toWithdraw = isShift ? slotView.quantity() : Math.min(maxStackSize, slotView.quantity());
+        long freeSpace = countFreeInventorySpace(
+            player.getInventory().getStorageContents(),
+            prototype,
+            toWithdraw
+        );
         long actualWithdraw = Math.min(toWithdraw, freeSpace);
         if (actualWithdraw <= 0) {
             messages.send(player, "storage.inventory-full", "&cInventory full.");
             return;
         }
 
-        VaultResult<ItemStack> result = storageService.withdraw(player.getUniqueId(), slotIndex, actualWithdraw);
-        if (result.succeeded()) {
-            result.value().ifPresent(item -> player.getInventory().addItem(item));
+        long remaining = actualWithdraw;
+        boolean movedAny = false;
+        while (remaining > 0) {
+            long batch = Math.min(remaining, maxStackSize);
+            VaultResult<ItemStack> result = storageService.withdraw(player.getUniqueId(), slotIndex, batch);
+            if (!result.succeeded()) {
+                if (!movedAny) {
+                    messages.send(player, "storage.withdraw-failed", "&cWithdraw failed: {reason}",
+                        Map.of("reason", result.message()));
+                }
+                break;
+            }
+
+            Optional<ItemStack> item = result.value();
+            if (item.isEmpty() || item.get().getAmount() <= 0) break;
+
+            int withdrawn = item.get().getAmount();
+            Map<Integer, ItemStack> leftovers = player.getInventory().addItem(item.get());
+            long overflow = leftovers.values().stream().mapToLong(ItemStack::getAmount).sum();
+            if (!leftovers.isEmpty()) {
+                leftovers.values().forEach(leftover -> storageService.deposit(
+                    player.getUniqueId(), slotIndex, leftover
+                ));
+            }
+            long accepted = Math.max(0, withdrawn - overflow);
+            if (accepted == 0) break;
+            movedAny = true;
+            remaining -= accepted;
+        }
+
+        if (movedAny) {
             refreshMenu(player, menuHolder);
-        } else {
-            messages.send(player, "storage.withdraw-failed", "&cWithdraw failed: {reason}",
-                Map.of("reason", result.message()));
         }
     }
 
@@ -223,11 +261,18 @@ public final class StorageMenuListener implements Listener {
         StorageMenu.open(player, storageService, menuHolder.page(), gui.get());
     }
 
-    private static int countFreeInventorySpace(Player player, int requestedAmount) {
-        int free = 0;
-        for (ItemStack item : player.getInventory().getStorageContents()) {
-            if (item == null || item.getType().isAir()) {
-                free += 64;
+    static long countFreeInventorySpace(ItemStack[] contents, ItemStack prototype, long requestedAmount) {
+        if (requestedAmount <= 0) return 0;
+        int maxStackSize = Math.max(1, prototype.getMaxStackSize());
+        long free = 0;
+        for (ItemStack item : contents) {
+            if (item == null || item.getAmount() <= 0) {
+                free += maxStackSize;
+            } else if (item.isSimilar(prototype)) {
+                free += Math.max(0, maxStackSize - item.getAmount());
+            }
+            if (free >= requestedAmount) {
+                return requestedAmount;
             }
         }
         return Math.min(free, requestedAmount);

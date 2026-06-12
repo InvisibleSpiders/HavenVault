@@ -7,6 +7,10 @@
 # PlaceholderAPI:
 #   Any PlaceholderAPI token such as %player_name% can be used in GUI titles,
 #   item names, lore, and dialog text when PlaceholderAPI is installed.
+# Storage page-list modes:
+#   first-slots        page slot order
+#   fullest-slots      individual storage slots sorted by stored quantity
+#   most-stored-items  matching item types combined, then sorted by stored quantity
 #
 # Optional per-button properties (omit to use defaults):
 #   custom-model-data: <int>   resource-pack model override (0 = unset)
@@ -39,8 +43,10 @@ gui:
         - "&eShift-click &7from inventory to deposit here"
 
     slot-item:
+      # Occupied storage slots use the stored item's material in-game.
+      # This material is only a fallback if the stored item cannot be read.
       material: PAPER
-      name: "&f{item_name} &7— {quantity} stored"
+      name: "&f{item_name} &7- {quantity} stored"
       lore:
         - "&7Capacity: &f{capacity}"
         - "&eLeft-click &7to withdraw one stack"
@@ -53,6 +59,13 @@ gui:
     current-page-icon:
       material: ENDER_CHEST
       name: "&fPage {page} &8(current)"
+
+    page-list:
+      mode: first-slots
+      limit: 10
+      line-format: "&7{item_name}"
+      separator: "&8-----"
+      overflow-format: "&8...and {remaining} more"
 
   armory:
     title: "&5Armory"
