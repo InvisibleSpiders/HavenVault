@@ -39,6 +39,21 @@ class ClaimChunkUpgradeServiceTest {
     }
 
     @Test
+    void reloadUpdatesClaimUpgradeConfigWithoutRestart() {
+        ClaimChunkUpgradeService service = service(true);
+        ClaimUpgradeConfig newConfig = new ClaimUpgradeConfig(
+            true, 750.0, 1.25, 12, "xp", Material.EMERALD, 3,
+            List.of(new ClaimUpgradeConfig.BulkOption(5, 0.2))
+        );
+
+        service.reload(newConfig);
+
+        assertEquals("xp", service.config().currency());
+        assertEquals(750.0, service.config().baseCost(), 0.001);
+        assertEquals(5, service.config().bulkOptions().getFirst().chunks());
+    }
+
+    @Test
     void purchaseFailsGracefullyWhenUnavailable() {
         PurchaseResult result = service(false).purchase(player, economy, 1, 0.0);
         assertFalse(result.success());

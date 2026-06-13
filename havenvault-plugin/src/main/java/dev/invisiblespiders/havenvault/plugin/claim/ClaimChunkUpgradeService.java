@@ -11,7 +11,7 @@ import org.bukkit.inventory.ItemStack;
 
 public final class ClaimChunkUpgradeService {
 
-    private final ClaimUpgradeConfig config;
+    private volatile ClaimUpgradeConfig config;
     private final ClaimLimitService limitService;
     private final Logger log;
 
@@ -29,6 +29,10 @@ public final class ClaimChunkUpgradeService {
 
     public ClaimUpgradeConfig config() {
         return config;
+    }
+
+    public void reload(ClaimUpgradeConfig newConfig) {
+        this.config = Objects.requireNonNull(newConfig, "newConfig");
     }
 
     public int getCurrentLimit(UUID playerId) {
@@ -114,6 +118,16 @@ public final class ClaimChunkUpgradeService {
             }
             default -> false;
         };
+    }
+
+    public boolean canAfford(Player player, HavenEconomyService economy,
+                             int chunks, double discount) {
+        if (!isAvailable()) {
+            return false;
+        }
+        int currentLimit = limitService.getLimit(player.getUniqueId());
+        double cost = computeCostForPlayer(currentLimit, chunks, discount);
+        return canAfford(player, economy, cost, chunks);
     }
 
     private void refund(Player player, HavenEconomyService economy,

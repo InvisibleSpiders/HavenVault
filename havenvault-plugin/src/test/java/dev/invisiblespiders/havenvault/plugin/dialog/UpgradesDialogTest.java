@@ -15,11 +15,17 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
+import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimLimitService;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimUpgradeConfig;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import dev.invisiblespiders.havenvault.plugin.text.TextFormatter;
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Logger;
+import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
@@ -36,6 +42,38 @@ class UpgradesDialogTest {
         assertThat(UpgradesDialog.actionForUpgrade(true, true))
             .isEqualTo(UpgradesDialog.UpgradeAction.DISABLED);
         assertThat(UpgradesDialog.actionForUpgrade(false, false))
+            .isEqualTo(UpgradesDialog.UpgradeAction.EXPLAIN_LOCKED);
+    }
+
+    @Test
+    void claimUpgradeMoneyCostUsesNumericFormatterWithoutEconomyCurrencySuffix() {
+        HavenEconomyService economy = mock(HavenEconomyService.class);
+        when(economy.format(500.0)).thenReturn("500.00 vault");
+        ClaimUpgradeConfig config = new ClaimUpgradeConfig(
+            true, 500.0, 1.1, 10, "money", Material.DIAMOND, 1, List.of());
+        MoneyFormatter formatter = MoneyFormatter.from(new YamlConfiguration(), economy);
+
+        String label = UpgradesDialog.formatClaimCost(config, formatter, 500.0, 1);
+
+        assertThat(label).isEqualTo("500.00");
+    }
+
+    @Test
+    void claimUpgradeButtonIsLockedWhenPlayerCannotAffordCost() {
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(PLAYER_ID);
+        HavenEconomyService economy = mock(HavenEconomyService.class);
+        when(economy.isMoneyAvailable()).thenReturn(true);
+        when(economy.has(PLAYER_ID, 500.0)).thenReturn(false);
+        ClaimLimitService limitService = mock(ClaimLimitService.class);
+        when(limitService.getLimit(PLAYER_ID)).thenReturn(10);
+        ClaimChunkUpgradeService service = new ClaimChunkUpgradeService(
+            new ClaimUpgradeConfig(true, 500.0, 1.1, 10, "money", Material.DIAMOND, 1, List.of()),
+            limitService,
+            Logger.getLogger("test")
+        );
+
+        assertThat(UpgradesDialog.actionForClaimUpgrade(player, economy, service, 1, 0.0))
             .isEqualTo(UpgradesDialog.UpgradeAction.EXPLAIN_LOCKED);
     }
 

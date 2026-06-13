@@ -174,7 +174,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
             HavenSuiteRegistry suiteRegistry =
                 HavenAPI.get(HavenSuiteRegistry.class);
             suiteRegistry.register(new VaultSuiteEntry(
-                this, messagesRef, guiRef, validatorRef, blacklistRef, upgradeRegistryRef));
+                this, messagesRef, guiRef, validatorRef, blacklistRef, upgradeRegistryRef, claimUpgradeService));
         } catch (IllegalStateException e) {
             getLogger().warning("HavenSuiteRegistry not available — reload via /haven reload will not work: "
                 + e.getMessage());
