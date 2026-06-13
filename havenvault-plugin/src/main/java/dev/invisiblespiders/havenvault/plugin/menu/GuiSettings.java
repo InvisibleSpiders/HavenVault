@@ -476,11 +476,9 @@ public final class GuiSettings {
         public final String deposit50Label;
         public final String depositAllLabel;
         public final String topUpLabel;
-        public final String historyLabel;
         public final String sourceToggleLabel;
         public final String sourceWalletLabel;
         public final String sourceBankLabel;
-        public final String contributionsTitle;
         public final String contributionsHeading;
         public final String contributionsEmpty;
         public final String contributionsUnavailable;
@@ -513,11 +511,9 @@ public final class GuiSettings {
             this.deposit50Label = str(sec, "deposit-50-label", "50%");
             this.depositAllLabel = str(sec, "deposit-all-label", "All");
             this.topUpLabel = str(sec, "top-up-label", "Top Up Goal");
-            this.historyLabel = str(sec, "history-label", "History");
             this.sourceToggleLabel = str(sec, "source-toggle-label", "Use Player Bank Balance");
             this.sourceWalletLabel = str(sec, "source-wallet-label", "Wallet");
             this.sourceBankLabel = str(sec, "source-bank-label", "Bank");
-            this.contributionsTitle = str(sec, "contributions-title", "Server Bank History");
             this.contributionsHeading = str(sec, "contributions-heading", "&6Recent Contributions");
             this.contributionsEmpty = str(sec, "contributions-empty", "&7No public contributions yet.");
             this.contributionsUnavailable = str(sec, "contributions-unavailable", "&cContribution history is unavailable.");

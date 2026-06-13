@@ -158,8 +158,6 @@ class PluginDescriptorTest {
         assertThat(messages.getString("server-bank.bank-transfer-success")).contains("Your Bank", "Server Bank");
         assertThat(gui.getString("gui.dialogs.server-bank.bank-balance-line")).contains("Your Bank");
         assertThat(gui.getString("gui.dialogs.server-bank.server-balance-line")).contains("Server Bank");
-        assertThat(gui.getString("gui.dialogs.server-bank.history-label")).isEqualTo("History");
-        assertThat(gui.getString("gui.dialogs.server-bank.contributions-title")).isEqualTo("Server Bank History");
     }
 
     private static YamlConfiguration load(String resourceName) {
