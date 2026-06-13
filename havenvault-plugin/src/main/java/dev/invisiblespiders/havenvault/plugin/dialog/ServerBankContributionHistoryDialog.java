@@ -60,9 +60,17 @@ public final class ServerBankContributionHistoryDialog {
                     .body(body)
                     .afterAction(DialogBase.DialogAfterAction.CLOSE)
                     .build())
-                .type(DialogType.multiAction(List.of(), backButton, 1))
+                .type(historyType(backButton))
         );
         player.showDialog(dialog);
+    }
+
+    static DialogType historyType(ActionButton backButton) {
+        return DialogType.notice(backButton);
+    }
+
+    static boolean usesNoticeDialogType() {
+        return true;
     }
 
     static List<Component> historyLines(

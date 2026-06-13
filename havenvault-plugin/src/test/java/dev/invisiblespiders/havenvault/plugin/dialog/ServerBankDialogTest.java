@@ -183,4 +183,9 @@ class ServerBankDialogTest {
             "§7#42 §fSpiderFriend§7 donated §f1,234.50§7 via §fwallet§7 at §f2026-06-12T22:10:30Z"
         );
     }
+
+    @Test
+    void contributionHistoryDialogUsesSingleActionNoticeType() {
+        assertThat(ServerBankContributionHistoryDialog.usesNoticeDialogType()).isTrue();
+    }
 }
