@@ -52,6 +52,77 @@ server-bank:
     admin-transactions-limit: 10
   refunds:
     enabled: true
+  voting:
+    enabled: true
+    duration: "5m"
+    minimum-votes: 2
+    pass-threshold: "0.50"
+    history-limit: 10
+    allow-admin-force-resolve: true
+    allow-vote-change: false
+    reroll:
+      enabled: true
+      cost:
+        type: fixed
+        amount: "5000.00"
+  rewards:
+    expire-after: "7d"
+    auto-claim-on-login: true
+    claim-command-enabled: true
+  events:
+    community-payout:
+      enabled: true
+      display-name: "Community Payout"
+      summary: "Pays eligible players from the server bank."
+      cost:
+        type: fixed
+        amount: "10000.00"
+      actions:
+        - type: broadcast
+          messages:
+            - "&6[Server Bank] &e{event} passed. Everyone eligible gets &f{reward_amount}&e."
+        - type: pay
+          target: eligible-voters-and-online
+          amount: "250.00"
+          queue-offline-voters: true
+    item-giveaway:
+      enabled: true
+      display-name: "Diamond Giveaway"
+      summary: "Gives voters diamonds, queued if they disconnect."
+      cost:
+        type: range
+        min: "15000.00"
+        max: "30000.00"
+      actions:
+        - type: item
+          target: eligible-voters-and-online
+          material: DIAMOND
+          amount: 3
+          queue-offline-voters: true
+    interest-party:
+      enabled: true
+      display-name: "Interest Party"
+      summary: "Temporarily boosts server-bank interest."
+      cost:
+        type: fixed
+        amount: "25000.00"
+      actions:
+        - type: interest-boost
+          amount: "0.0025"
+          duration: "1h"
+    command-celebration:
+      enabled: true
+      display-name: "Command Celebration"
+      summary: "Runs configured console commands for online eligible players only."
+      cost:
+        type: range
+        min: "5000.00"
+        max: "10000.00"
+      actions:
+        - type: console-command
+          target: eligible-online
+          commands:
+            - "say {player} joined the Server Bank celebration"
   milestones:
     starter:
       display-name: "Starter Fund"
