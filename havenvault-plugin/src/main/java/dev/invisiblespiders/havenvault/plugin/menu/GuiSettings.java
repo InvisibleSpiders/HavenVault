@@ -479,6 +479,20 @@ public final class GuiSettings {
         public final String sourceToggleLabel;
         public final String sourceWalletLabel;
         public final String sourceBankLabel;
+        public final String contributionsHeading;
+        public final String contributionsEmpty;
+        public final String contributionsUnavailable;
+        public final String contributionRowFormat;
+        public final String adminDepositsTitle;
+        public final String adminDepositRowFormat;
+        public final String adminTransactionsTitle;
+        public final String adminTransactionRowFormat;
+        public final String refundButtonLabel;
+        public final String refundConfirmTitle;
+        public final List<String> refundConfirmBody;
+        public final String refundConfirmButton;
+        public final String refundCancelButton;
+        public final String historyEmpty;
         public final String customAmountLabel;
         public final String confirmLabel;
         public final String backLabel;
@@ -487,8 +501,8 @@ public final class GuiSettings {
         private ServerBankDialogSettings(ConfigurationSection sec, TextFormatter formatter) {
             this.title = str(sec, "title", "Server Bank");
             this.walletBalanceLine = str(sec, "wallet-balance-line", "Wallet: {wallet}");
-            this.bankBalanceLine = str(sec, "bank-balance-line", "Your bank: {bank_balance}");
-            this.serverBalanceLine = str(sec, "server-balance-line", "Server bank: {server_bank}");
+            this.bankBalanceLine = str(sec, "bank-balance-line", "Your Bank: {bank_balance}");
+            this.serverBalanceLine = str(sec, "server-balance-line", "Server Bank: {server_bank}");
             this.nextMilestoneLine = str(sec, "next-milestone-line", "Next: {next_milestone} ({remaining} remaining)");
             this.maxMilestoneLine = str(sec, "max-milestone-line", "All milestones reached.");
             this.bonusInterestLine = str(sec, "bonus-interest-line", "Active bonus interest: {bonus_rate}");
@@ -500,6 +514,31 @@ public final class GuiSettings {
             this.sourceToggleLabel = str(sec, "source-toggle-label", "Use Player Bank Balance");
             this.sourceWalletLabel = str(sec, "source-wallet-label", "Wallet");
             this.sourceBankLabel = str(sec, "source-bank-label", "Bank");
+            this.contributionsHeading = str(sec, "contributions-heading", "&6Recent Contributions");
+            this.contributionsEmpty = str(sec, "contributions-empty", "&7No public contributions yet.");
+            this.contributionsUnavailable = str(sec, "contributions-unavailable", "&cContribution history is unavailable.");
+            this.contributionRowFormat = str(sec, "contribution-row-format",
+                "&7#{transaction_id} &f{player}&7 donated &f{amount}&7 via &f{source}&7 at &f{created_at}");
+            this.adminDepositsTitle = str(sec, "admin-deposits-title", "Server Bank Deposits");
+            this.adminDepositRowFormat = str(sec, "admin-deposit-row-format",
+                "&7#{transaction_id} &f{player}&7 donated &f{amount}&7 via &f{source}&7 at &f{created_at}");
+            this.adminTransactionsTitle = str(sec, "admin-transactions-title", "Server Bank Transactions");
+            this.adminTransactionRowFormat = str(sec, "admin-transaction-row-format",
+                "&7#{transaction_id} &f{type}&7 {amount} -> &f{balance}&7 ({actor}{reason})");
+            this.refundButtonLabel = str(sec, "refund-button-label", "&cRefund");
+            this.refundConfirmTitle = str(sec, "refund-confirm-title", "Confirm Refund");
+            List<String> refundBody = sec != null ? sec.getStringList("refund-confirm-body") : List.of();
+            this.refundConfirmBody = refundBody.isEmpty()
+                ? List.of(
+                    "&7Transaction: &f{transaction_id}",
+                    "&7Player: &f{player}",
+                    "&7Amount: &f{amount}",
+                    "&7Reason: &f{reason}"
+                )
+                : refundBody;
+            this.refundConfirmButton = str(sec, "refund-confirm-button", "&aConfirm Refund");
+            this.refundCancelButton = str(sec, "refund-cancel-button", "&cCancel");
+            this.historyEmpty = str(sec, "history-empty", "&7No history entries found.");
             this.customAmountLabel = str(sec, "custom-amount-label", "Custom Amount");
             this.confirmLabel = str(sec, "confirm-label", "Confirm");
             this.backLabel = str(sec, "back-label", "<- Bank");

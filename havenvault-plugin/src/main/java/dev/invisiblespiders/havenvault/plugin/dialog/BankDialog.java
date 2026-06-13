@@ -9,6 +9,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankHistorySettings;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestoneSnapshot;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
@@ -44,7 +45,7 @@ public final class BankDialog {
         ClaimChunkUpgradeService claimUpgradeService
     ) {
         show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, settings, null, messages, claimUpgradeService);
+            null, settings, null, ServerBankHistorySettings.defaults(), messages, claimUpgradeService);
     }
 
     public static void show(
@@ -57,6 +58,25 @@ public final class BankDialog {
         ServerBankService serverBankService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
+    ) {
+        show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
+            serverBankService, settings, serverBankSettings, ServerBankHistorySettings.defaults(), messages,
+            claimUpgradeService);
+    }
+
+    public static void show(
+        Player player,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        ServerBankService serverBankService,
+        GuiSettings.BankDialogSettings settings,
+        GuiSettings.ServerBankDialogSettings serverBankSettings,
+        ServerBankHistorySettings serverBankHistorySettings,
         Messages messages,
         ClaimChunkUpgradeService claimUpgradeService
     ) {
@@ -102,7 +122,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankDepositDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, settings, messages, claimUpgradeService);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
             }, opts))
             .build();
 
@@ -111,7 +131,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankWithdrawDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, settings, messages, claimUpgradeService);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
             }, opts))
             .build();
 
@@ -129,7 +149,8 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p) || serverBankService == null || serverBankSettings == null) return;
                 ServerBankDialog.show(p, bankService, storageService, economy, serverBankService, moneyFormatter,
-                    upgradeRegistry, settings, serverBankSettings, messages);
+                    upgradeRegistry, settings, serverBankSettings, ServerBankDialog.FundingSource.BANK,
+                    serverBankHistorySettings, messages, claimUpgradeService);
             }, opts))
             .build();
 

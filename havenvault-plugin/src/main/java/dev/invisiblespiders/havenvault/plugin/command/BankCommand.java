@@ -11,6 +11,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
 import dev.invisiblespiders.havenvault.plugin.dialog.BankDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankHistorySettings;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.math.BigDecimal;
@@ -35,6 +36,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
     private final ServerBankService serverBankService;
     private final Supplier<GuiSettings.BankDialogSettings> dialogSettings;
     private final Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings;
+    private final Supplier<ServerBankHistorySettings> serverBankHistorySettings;
     private final Messages messages;
     private final ClaimChunkUpgradeService claimUpgradeService;
 
@@ -48,7 +50,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         Messages messages
     ) {
         this(bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, dialogSettings, null, messages, null);
+            null, dialogSettings, null, null, messages, null);
     }
 
     public BankCommand(
@@ -60,6 +62,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         ServerBankService serverBankService,
         Supplier<GuiSettings.BankDialogSettings> dialogSettings,
         Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings,
+        Supplier<ServerBankHistorySettings> serverBankHistorySettings,
         Messages messages,
         ClaimChunkUpgradeService claimUpgradeService
     ) {
@@ -71,6 +74,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         this.serverBankService = serverBankService;
         this.dialogSettings = Objects.requireNonNull(dialogSettings, "dialogSettings");
         this.serverBankDialogSettings = serverBankDialogSettings;
+        this.serverBankHistorySettings = serverBankHistorySettings;
         this.messages = Objects.requireNonNull(messages, "messages");
         this.claimUpgradeService = claimUpgradeService;
     }
@@ -84,8 +88,9 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             BankDialog.show(player, bankService, storageService, economy, moneyFormatter,
                 upgradeRegistry.get(), serverBankService, dialogSettings.get(),
-                serverBankDialogSettings != null ? serverBankDialogSettings.get() : null, messages,
-                claimUpgradeService);
+                serverBankDialogSettings != null ? serverBankDialogSettings.get() : null,
+                serverBankHistorySettings != null ? serverBankHistorySettings.get() : ServerBankHistorySettings.defaults(),
+                messages, claimUpgradeService);
             return true;
         }
         switch (args[0].toLowerCase()) {
@@ -108,7 +113,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         if (result.succeeded()) {
             result.value().ifPresent(acc ->
                 messages.send(player, "bank.deposit-success",
-                    "&aDeposited &f{amount}&a. Bank balance: &f{balance}",
+                    "&aDeposited &f{amount}&a. Bank Balance: &f{balance}",
                     moneyVars("amount", amount, "balance", acc.balance())));
         } else {
             messages.send(player, "bank.deposit-failed", "&cDeposit failed: {reason}",
@@ -127,11 +132,11 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         if (result.succeeded()) {
             result.value().ifPresent(acc ->
                 messages.send(player, "bank.withdraw-success",
-                    "&aWithdrew &f{amount}&a. Bank balance: &f{balance}",
+                    "&aWithdrew &f{amount}&a. Bank Balance: &f{balance}",
                     moneyVars("amount", amount, "balance", acc.balance())));
         } else {
             if (result.failure().filter(f -> f == VaultFailure.INSUFFICIENT_FUNDS).isPresent()) {
-                messages.send(player, "bank.insufficient-balance", "&cInsufficient bank balance.");
+                messages.send(player, "bank.insufficient-balance", "&cInsufficient Bank Balance.");
             } else {
                 messages.send(player, "bank.withdraw-failed", "&cWithdrawal failed: {reason}",
                     Map.of("reason", result.message()));
@@ -141,7 +146,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
 
     private void handleBalance(Player player) {
         BankAccountView acc = bankService.account(player.getUniqueId());
-        messages.send(player, "bank.balance", "&6Bank balance: &f{balance} &7/ &f{cap}",
+        messages.send(player, "bank.balance", "&6Bank Balance: &f{balance} &7/ &f{cap}",
             moneyVars("balance", acc.balance(), "cap", acc.balanceCap()));
     }
 

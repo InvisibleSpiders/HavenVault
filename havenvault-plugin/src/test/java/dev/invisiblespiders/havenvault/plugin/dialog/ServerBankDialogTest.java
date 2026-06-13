@@ -2,8 +2,15 @@ package dev.invisiblespiders.havenvault.plugin.dialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankTransactionRecord;
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankTransactionType;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 class ServerBankDialogTest {
@@ -103,5 +110,30 @@ class ServerBankDialogTest {
             walletBalance,
             Optional.of(new BigDecimal("75.00"))
         )).isEmpty();
+    }
+
+    @Test
+    void contributionVarsExposeConfigurableRowPlaceholders() {
+        MoneyFormatter moneyFormatter = MoneyFormatter.from(new YamlConfiguration(), null);
+        ServerBankTransactionRecord transaction = new ServerBankTransactionRecord(
+            42L,
+            ServerBankTransactionType.PLAYER_DONATION,
+            new BigDecimal("1234.50"),
+            new BigDecimal("5000.00"),
+            Optional.of(UUID.fromString("00000000-0000-0000-0000-000000000333")),
+            Optional.of("SpiderFriend"),
+            Optional.empty(),
+            Optional.of("bank-transfer"),
+            Instant.parse("2026-06-12T22:10:30Z")
+        );
+
+        Map<String, String> vars = ServerBankDialog.contributionVars(moneyFormatter, transaction);
+
+        assertThat(vars).containsEntry("transaction_id", "42");
+        assertThat(vars).containsEntry("player", "SpiderFriend");
+        assertThat(vars).containsEntry("amount", "1,234.50");
+        assertThat(vars).containsEntry("amount_raw", "1234.50");
+        assertThat(vars).containsEntry("source", "bank");
+        assertThat(vars).containsEntry("created_at", "2026-06-12T22:10:30Z");
     }
 }

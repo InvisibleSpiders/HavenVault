@@ -11,6 +11,7 @@ import dev.invisiblespiders.havenvault.plugin.dialog.ServerBankDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankAnnouncements;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankHistorySettings;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankLedgerResult;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
@@ -38,10 +39,11 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
     private final Supplier<UpgradeRegistry> upgradeRegistry;
     private final Supplier<GuiSettings.BankDialogSettings> bankDialogSettings;
     private final Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings;
+    private final Supplier<ServerBankHistorySettings> serverBankHistorySettings;
     private final Messages messages;
 
     public ServerBankCommand(ServerBankService serverBankService, Messages messages) {
-        this(serverBankService, null, null, null, null, null, null, null, messages);
+        this(serverBankService, null, null, null, null, null, null, null, null, messages);
     }
 
     public ServerBankCommand(
@@ -49,7 +51,7 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
         MoneyFormatter moneyFormatter,
         Messages messages
     ) {
-        this(serverBankService, null, null, null, moneyFormatter, null, null, null, messages);
+        this(serverBankService, null, null, null, moneyFormatter, null, null, null, null, messages);
     }
 
     public ServerBankCommand(
@@ -61,6 +63,7 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
         Supplier<UpgradeRegistry> upgradeRegistry,
         Supplier<GuiSettings.BankDialogSettings> bankDialogSettings,
         Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings,
+        Supplier<ServerBankHistorySettings> serverBankHistorySettings,
         Messages messages
     ) {
         this.serverBankService = Objects.requireNonNull(serverBankService, "serverBankService");
@@ -71,6 +74,7 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
         this.upgradeRegistry = upgradeRegistry;
         this.bankDialogSettings = bankDialogSettings;
         this.serverBankDialogSettings = serverBankDialogSettings;
+        this.serverBankHistorySettings = serverBankHistorySettings;
         this.messages = Objects.requireNonNull(messages, "messages");
     }
 
@@ -86,7 +90,9 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
                 && serverBankDialogSettings != null) {
                 ServerBankDialog.show(player, bankService, storageService, economy, serverBankService, moneyFormatter,
                     upgradeRegistry.get(), bankDialogSettings.get(), serverBankDialogSettings.get(),
-                    ServerBankDialog.FundingSource.WALLET, messages);
+                    ServerBankDialog.FundingSource.WALLET,
+                    serverBankHistorySettings != null ? serverBankHistorySettings.get() : ServerBankHistorySettings.defaults(),
+                    messages);
             } else {
                 handleBalance(sender);
             }
@@ -110,11 +116,11 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
             result.value().ifPresent(balance -> messages.send(
                 sender,
                 "server-bank.balance",
-                "&6Server bank: &f{balance}",
+                "&6Server Bank: &f{balance}",
                 Map.of("balance", balance.balance().toPlainString())
             ));
         } else {
-            messages.send(sender, "server-bank.failed", "&cServer bank failed: {reason}",
+            messages.send(sender, "server-bank.failed", "&cServer Bank failed: {reason}",
                 Map.of("reason", result.message()));
         }
     }
@@ -145,7 +151,7 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
                 messages.send(
                 player,
                 "server-bank.deposit-success",
-                "&aDonated &f{amount}&a to the server bank. Balance: &f{balance}",
+                "&aDonated &f{amount}&a to the Server Bank. Balance: &f{balance}",
                 Map.of(
                     "amount", amount.get().toPlainString(),
                     "balance", balance.balance().toPlainString()

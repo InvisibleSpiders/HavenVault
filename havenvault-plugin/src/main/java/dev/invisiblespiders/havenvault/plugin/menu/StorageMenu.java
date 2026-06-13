@@ -198,7 +198,16 @@ public final class StorageMenu {
     static String friendlyName(ItemStack item) {
         ItemMeta meta = item.getItemMeta();
         if (meta != null && meta.hasDisplayName()) return meta.getDisplayName();
-        String raw = item.getType().name().replace('_', ' ').toLowerCase(Locale.ROOT);
-        return Character.toUpperCase(raw.charAt(0)) + raw.substring(1);
+        return friendlyMaterialName(item.getType());
+    }
+
+    static String friendlyMaterialName(Material material) {
+        String[] words = material.name().toLowerCase(Locale.ROOT).split("_");
+        List<String> formatted = new ArrayList<>(words.length);
+        for (String word : words) {
+            if (word.isBlank()) continue;
+            formatted.add(Character.toUpperCase(word.charAt(0)) + word.substring(1));
+        }
+        return String.join(" ", formatted);
     }
 }
