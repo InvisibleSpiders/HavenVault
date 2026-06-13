@@ -39,6 +39,7 @@ server-bank:
   insufficient-wallet: "&cInsufficient wallet balance."
   insufficient-bank: "&cInsufficient Bank Balance."
   bank-transfer-success: "&aMoved &f{amount}&a from Your Bank to the Server Bank. Server Balance: &f{balance}"
+  history-unavailable: "&cServer-bank contribution history is unavailable."
   milestone-reached: "&6[Server Bank] &eReached &f{milestone}&e at &f{balance}&e. Everyone earns &f{bonus_rate}&e bonus daily interest."
   milestone-lost: "&6[Server Bank] &eDropped below &f{previous_milestone}&e. Bonus daily interest is now &f{bonus_rate}&e."
 
@@ -122,11 +123,18 @@ admin:
     upgrade-record-failed: "Failed to record upgrade: {reason}"
   server-bank:
     no-permission: "You do not have permission to administer the Server Bank."
-    usage: "Usage: /vault admin serverbank <balance|add|remove> ..."
+    usage: "Usage: /vault admin serverbank <balance|add|remove|refund|deposits|transactions> ..."
     balance: "Server Bank Balance: {balance}"
     add-usage: "Usage: /vault admin serverbank add <amount> <reason>"
     remove-usage: "Usage: /vault admin serverbank remove <amount> <reason>"
     adjusted: "Server Bank adjusted by {amount}. Balance: {balance}"
+    history-empty: "No server-bank history entries found."
+    history-failed: "Server-bank history failed: {reason}"
+    deposit-row: "#{transaction_id} {player} donated {amount} via {source} at {created_at} ({refund_status})"
+    transaction-row: "#{transaction_id} {type} {amount} {player} {actor} {reason} at {created_at}"
+    refund-success: "Refunded transaction {transaction_id} for {player}: {amount}. Server Bank Balance: {balance}"
+    refund-failed: "Server-bank refund failed: {reason}"
+    refund-usage: "Usage: /vault admin serverbank refund <transaction-id> <reason>"
   armory:
     no-permission: "You do not have permission to administer the armory."
     slots-usage: "Usage: /vault admin armory slots <set|add|remove> <player> <amount>"

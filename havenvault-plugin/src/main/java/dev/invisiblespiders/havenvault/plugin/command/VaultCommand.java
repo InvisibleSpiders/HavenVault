@@ -11,11 +11,15 @@ import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.dialog.ServerBankAdminHistoryDialog;
 import dev.invisiblespiders.havenvault.plugin.dialog.VaultNavDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankAnnouncements;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankHistoryEntry;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankHistorySettings;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankLedgerResult;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankRefundResult;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.io.IOException;
@@ -44,6 +48,8 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     private final MoneyFormatter moneyFormatter;
     private final Supplier<UpgradeRegistry> upgradeRegistry;
     private final Supplier<GuiSettings.VaultDialogSettings> vaultDialogSettings;
+    private final Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings;
+    private final Supplier<ServerBankHistorySettings> serverBankHistorySettings;
     private final Function<String, Optional<UUID>> playerResolver;
     private final Messages messages;
 
@@ -60,6 +66,38 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         Function<String, Optional<UUID>> playerResolver,
         Messages messages
     ) {
+        this(
+            plugin,
+            backupManager,
+            storageService,
+            bankService,
+            serverBankService,
+            armoryService,
+            moneyFormatter,
+            upgradeRegistry,
+            vaultDialogSettings,
+            null,
+            ServerBankHistorySettings::defaults,
+            playerResolver,
+            messages
+        );
+    }
+
+    public VaultCommand(
+        JavaPlugin plugin,
+        BackupManager backupManager,
+        HavenVaultStorageService storageService,
+        HavenVaultBankService bankService,
+        ServerBankService serverBankService,
+        HavenVaultArmoryService armoryService,
+        MoneyFormatter moneyFormatter,
+        Supplier<UpgradeRegistry> upgradeRegistry,
+        Supplier<GuiSettings.VaultDialogSettings> vaultDialogSettings,
+        Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings,
+        Supplier<ServerBankHistorySettings> serverBankHistorySettings,
+        Function<String, Optional<UUID>> playerResolver,
+        Messages messages
+    ) {
         this.plugin = plugin;
         this.backupManager = backupManager;
         this.storageService = storageService;
@@ -69,6 +107,8 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         this.moneyFormatter = moneyFormatter;
         this.upgradeRegistry = upgradeRegistry;
         this.vaultDialogSettings = vaultDialogSettings;
+        this.serverBankDialogSettings = serverBankDialogSettings;
+        this.serverBankHistorySettings = serverBankHistorySettings;
         this.playerResolver = playerResolver;
         this.messages = messages;
     }
@@ -94,6 +134,8 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             null,
             upgradeRegistry,
             vaultDialogSettings,
+            null,
+            ServerBankHistorySettings::defaults,
             playerResolver,
             messages
         );
@@ -350,15 +392,18 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length < 3) {
             messages.send(sender, "admin.server-bank.usage",
-                "Usage: /vault admin serverbank <balance|add|remove> ...");
+                "Usage: /vault admin serverbank <balance|add|remove|refund|deposits|transactions> ...");
             return;
         }
         switch (args[2].toLowerCase()) {
             case "balance" -> handleAdminServerBankBalance(sender);
             case "add" -> handleAdminServerBankAdjustment(sender, args, false);
             case "remove" -> handleAdminServerBankAdjustment(sender, args, true);
+            case "refund" -> handleAdminServerBankRefund(sender, args);
+            case "deposits" -> handleAdminServerBankHistory(sender, true);
+            case "transactions" -> handleAdminServerBankHistory(sender, false);
             default -> messages.send(sender, "admin.server-bank.usage",
-                "Usage: /vault admin serverbank <balance|add|remove> ...");
+                "Usage: /vault admin serverbank <balance|add|remove|refund|deposits|transactions> ...");
         }
     }
 
@@ -374,6 +419,117 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         } else {
             sendFailed(sender, result);
         }
+    }
+
+    private void handleAdminServerBankRefund(CommandSender sender, String[] args) {
+        if (args.length < 5) {
+            messages.send(
+                sender,
+                "admin.server-bank.refund-usage",
+                "Usage: /vault admin serverbank refund <transaction-id> <reason>"
+            );
+            return;
+        }
+        long transactionId;
+        try {
+            transactionId = Long.parseLong(args[3]);
+        } catch (NumberFormatException e) {
+            messages.send(
+                sender,
+                "admin.server-bank.refund-usage",
+                "Usage: /vault admin serverbank refund <transaction-id> <reason>"
+            );
+            return;
+        }
+        String reason = ServerBankCommand.joinReason(args, 4);
+        if (reason.isBlank()) {
+            messages.send(
+                sender,
+                "admin.server-bank.refund-usage",
+                "Usage: /vault admin serverbank refund <transaction-id> <reason>"
+            );
+            return;
+        }
+
+        VaultResult<ServerBankRefundResult> result =
+            serverBankService.refundDonation(transactionId, sender.getName(), reason);
+        if (!result.succeeded()) {
+            messages.send(
+                sender,
+                "admin.server-bank.refund-failed",
+                "Server-bank refund failed: {reason}",
+                Map.of("reason", failureText(result))
+            );
+            return;
+        }
+
+        ServerBankRefundResult refund = result.value().orElseThrow();
+        Map<String, String> vars = new java.util.HashMap<>();
+        vars.put("transaction_id", String.valueOf(refund.original().id()));
+        vars.put("refund_transaction_id", String.valueOf(refund.refund().refundTransactionId()));
+        vars.put("player", refund.original().playerName()
+            .or(() -> refund.original().playerId().map(UUID::toString))
+            .orElse("unknown"));
+        putMoney(vars, "amount", refund.original().amount());
+        putMoney(vars, "balance", refund.balance().balance());
+        messages.send(
+            sender,
+            "admin.server-bank.refund-success",
+            "Refunded transaction {transaction_id} for {player}: {amount}. Server Bank Balance: {balance}",
+            vars
+        );
+    }
+
+    private void handleAdminServerBankHistory(CommandSender sender, boolean depositsOnly) {
+        ServerBankHistorySettings settings = serverBankHistorySettings != null
+            ? serverBankHistorySettings.get()
+            : ServerBankHistorySettings.defaults();
+        if (shouldOpenServerBankHistoryDialog(sender, serverBankDialogSettings)) {
+            org.bukkit.entity.Player player = (org.bukkit.entity.Player) sender;
+            if (depositsOnly) {
+                ServerBankAdminHistoryDialog.showDeposits(
+                    player, serverBankService, moneyFormatter, serverBankDialogSettings.get(), settings, messages);
+            } else {
+                ServerBankAdminHistoryDialog.showTransactions(
+                    player, serverBankService, moneyFormatter, serverBankDialogSettings.get(), settings, messages);
+            }
+            return;
+        }
+        VaultResult<List<ServerBankHistoryEntry>> result = depositsOnly
+            ? serverBankService.recentAdminDeposits(settings.adminDepositsLimit())
+            : serverBankService.recentAdminTransactions(settings.adminTransactionsLimit());
+        if (!result.succeeded()) {
+            messages.send(
+                sender,
+                "admin.server-bank.history-failed",
+                "Server-bank history failed: {reason}",
+                Map.of("reason", failureText(result))
+            );
+            return;
+        }
+
+        List<ServerBankHistoryEntry> rows = result.value().orElse(List.of());
+        if (rows.isEmpty()) {
+            messages.send(sender, "admin.server-bank.history-empty", "No server-bank history entries found.");
+            return;
+        }
+        for (ServerBankHistoryEntry row : rows) {
+            messages.send(
+                sender,
+                depositsOnly ? "admin.server-bank.deposit-row" : "admin.server-bank.transaction-row",
+                depositsOnly
+                    ? "#{transaction_id} {player} donated {amount} via {source} at {created_at} ({refund_status})"
+                    : "#{transaction_id} {type} {amount} {player} {actor} {reason} at {created_at}",
+                historyVars(row)
+            );
+        }
+    }
+
+    static boolean shouldOpenServerBankHistoryDialog(
+        CommandSender sender,
+        Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings
+    ) {
+        return sender instanceof org.bukkit.entity.Player && serverBankDialogSettings != null;
     }
 
     private void handleAdminServerBankAdjustment(CommandSender sender, String[] args, boolean remove) {
@@ -604,7 +760,9 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
 
     private List<String> completeServerBank(CommandSender sender, String[] args) {
         if (!sender.hasPermission("havenvault.admin.serverbank")) return List.of();
-        if (args.length == 3) return filterPrefix(List.of("balance", "add", "remove"), args[2]);
+        if (args.length == 3) {
+            return filterPrefix(List.of("balance", "add", "remove", "refund", "deposits", "transactions"), args[2]);
+        }
         return List.of();
     }
 
@@ -664,6 +822,40 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         String msg = result.message();
         if (!msg.isEmpty()) return msg;
         return result.failure().map(Enum::name).orElse("unknown error");
+    }
+
+    private void putMoney(Map<String, String> vars, String key, BigDecimal amount) {
+        if (moneyFormatter != null) {
+            moneyFormatter.putVars(vars, key, amount);
+            return;
+        }
+        vars.put(key, amount.toPlainString());
+        vars.put(key + "_raw", amount.toPlainString());
+    }
+
+    private Map<String, String> historyVars(ServerBankHistoryEntry row) {
+        Map<String, String> vars = new java.util.HashMap<>();
+        var transaction = row.transaction();
+        vars.put("transaction_id", String.valueOf(transaction.id()));
+        vars.put("type", transaction.type().name());
+        vars.put("player", transaction.playerName()
+            .or(() -> transaction.playerId().map(UUID::toString))
+            .orElse(""));
+        vars.put("actor", transaction.actorName().orElse(""));
+        vars.put("reason", transaction.reason().orElse(""));
+        vars.put("source", transaction.reason().orElse(""));
+        vars.put("created_at", transaction.createdAt().toString());
+        vars.put("refund_status", row.refunded() ? "refunded" : "refundable");
+        row.refund().ifPresent(refund -> {
+            vars.put("refund_transaction_id", String.valueOf(refund.refundTransactionId()));
+            vars.put("refund_actor", refund.actorName());
+            vars.put("refund_reason", refund.reason());
+            vars.put("refund_created_at", refund.createdAt().toString());
+        });
+        putMoney(vars, "amount", transaction.amount());
+        putMoney(vars, "balance", transaction.balanceAfter());
+        putMoney(vars, "balance_after", transaction.balanceAfter());
+        return vars;
     }
 
     private void sendFailed(CommandSender sender, VaultResult<?> result) {

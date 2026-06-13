@@ -46,6 +46,12 @@ bank:
 
 server-bank:
   enabled: true
+  history:
+    public-contributions-limit: 10
+    admin-deposits-limit: 10
+    admin-transactions-limit: 10
+  refunds:
+    enabled: true
   milestones:
     starter:
       display-name: "Starter Fund"

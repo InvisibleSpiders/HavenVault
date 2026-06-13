@@ -39,6 +39,7 @@ import dev.invisiblespiders.havenvault.plugin.persistence.armory.ArmorySlotRepos
 import dev.invisiblespiders.havenvault.plugin.service.ArmoryServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.BankServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankHistorySettings;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestones;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
@@ -117,6 +118,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         BankServiceImpl bankService =
             new BankServiceImpl(bankRepository, economyService, interestEngine);
         ServerBankMilestones serverBankMilestones = ServerBankMilestones.from(getConfig(), getLogger());
+        ServerBankHistorySettings serverBankHistorySettings = ServerBankHistorySettings.from(getConfig());
         ServerBankService serverBankService =
             new ServerBankService(serverBankRepository, bankRepository, economyService, serverBankMilestones);
 
@@ -181,7 +183,8 @@ public final class HavenVaultPlugin extends JavaPlugin {
         VaultCommand vaultCommand = new VaultCommand(
             this, backupManager, storageService, bankService,
             serverBankEnabled ? serverBankService : null, armoryService, moneyFormatter, upgradeRegistryRef::get,
-            () -> guiRef.get().vaultDialog, this::resolvePlayer, messagesService);
+            () -> guiRef.get().vaultDialog, () -> guiRef.get().serverBankDialog,
+            () -> serverBankHistorySettings, this::resolvePlayer, messagesService);
 
         Objects.requireNonNull(getCommand("hvault"), "hvault command not in plugin.yml")
             .setExecutor(vaultCommand);
@@ -193,7 +196,8 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         BankCommand bankCommand = new BankCommand(bankService, storageService, economyService, moneyFormatter,
             upgradeRegistryRef::get, serverBankEnabled ? serverBankService : null,
-            () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog, messagesService);
+            () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog,
+            () -> serverBankHistorySettings, messagesService);
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
@@ -209,6 +213,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
                     upgradeRegistryRef::get,
                     () -> guiRef.get().bankDialog,
                     () -> guiRef.get().serverBankDialog,
+                    () -> serverBankHistorySettings,
                     messagesService
                 );
             Objects.requireNonNull(getCommand("serverbank"), "serverbank command not in plugin.yml")

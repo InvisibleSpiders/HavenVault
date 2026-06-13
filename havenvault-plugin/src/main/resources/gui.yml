@@ -5,6 +5,7 @@
 #   armory:  {slot_count}, {set_name}, {set_index}
 #   bank dialog: {wallet}, {balance}, {cap}, {rate}, {streak}, {server_bank}, {bonus_rate}
 #   server-bank dialog: {wallet}, {bank_balance}, {server_bank}, {bonus_rate}, {next_milestone}, {remaining}
+#   server-bank history rows: {transaction_id}, {player}, {amount}, {source}, {created_at}
 #   upgrade confirm: {upgrade}, {description}, {requirements}
 #   bank money: add _raw for unformatted values, such as {wallet_raw} or {balance_raw}
 # PlaceholderAPI:
@@ -168,6 +169,24 @@ gui:
       source-toggle-label: "Use Player Bank Balance"
       source-wallet-label: "Wallet"
       source-bank-label: "Bank"
+      contributions-heading: "&6Recent Contributions"
+      contributions-empty: "&7No public contributions yet."
+      contributions-unavailable: "&cContribution history is unavailable."
+      contribution-row-format: "&7#{transaction_id} &f{player}&7 donated &f{amount}&7 via &f{source}&7 at &f{created_at}"
+      admin-deposits-title: "Server Bank Deposits"
+      admin-deposit-row-format: "&7#{transaction_id} &f{player}&7 donated &f{amount}&7 via &f{source}&7 at &f{created_at}"
+      admin-transactions-title: "Server Bank Transactions"
+      admin-transaction-row-format: "&7#{transaction_id} &f{type}&7 {amount} -> &f{balance}&7 ({actor}{reason})"
+      refund-button-label: "&cRefund"
+      refund-confirm-title: "Confirm Refund"
+      refund-confirm-body:
+        - "&7Transaction: &f{transaction_id}"
+        - "&7Player: &f{player}"
+        - "&7Amount: &f{amount}"
+        - "&7Reason: &f{reason}"
+      refund-confirm-button: "&aConfirm Refund"
+      refund-cancel-button: "&cCancel"
+      history-empty: "&7No history entries found."
       custom-amount-label: "Custom Amount"
       confirm-label: "Confirm"
       back-label: "<- Bank"
