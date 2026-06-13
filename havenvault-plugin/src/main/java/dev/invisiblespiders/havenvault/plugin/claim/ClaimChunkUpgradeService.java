@@ -67,7 +67,14 @@ public final class ClaimChunkUpgradeService {
             return PurchaseResult.failure("You cannot afford this upgrade.");
         }
 
-        deduct(player, economy, cost, chunks);
+        try {
+            if (!deduct(player, economy, cost, chunks)) {
+                return PurchaseResult.failure("Payment failed. Please try again.");
+            }
+        } catch (RuntimeException e) {
+            log.warning("Payment failed for claim chunk upgrade for " + playerId + ": " + e.getMessage());
+            return PurchaseResult.failure("Payment failed. Please try again.");
+        }
 
         try {
             new ClaimChunkLimitEffect(limitService, chunks).apply(playerId, null, null);
@@ -93,14 +100,20 @@ public final class ClaimChunkUpgradeService {
         };
     }
 
-    private void deduct(Player player, HavenEconomyService economy,
-                        double cost, int chunks) {
-        switch (config.currency()) {
+    private boolean deduct(Player player, HavenEconomyService economy,
+                           double cost, int chunks) {
+        return switch (config.currency()) {
             case "money" -> economy.withdraw(player.getUniqueId(), roundMoney(cost));
-            case "xp" -> player.setLevel(player.getLevel() - (int) Math.ceil(cost));
-            case "item" -> consumeItems(player, config.itemMaterial(),
-                config.itemAmount() * chunks);
-        }
+            case "xp" -> {
+                player.setLevel(player.getLevel() - (int) Math.ceil(cost));
+                yield true;
+            }
+            case "item" -> {
+                consumeItems(player, config.itemMaterial(), config.itemAmount() * chunks);
+                yield true;
+            }
+            default -> false;
+        };
     }
 
     private void refund(Player player, HavenEconomyService economy,
