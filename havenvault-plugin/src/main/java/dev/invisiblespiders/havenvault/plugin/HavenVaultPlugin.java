@@ -183,7 +183,8 @@ public final class HavenVaultPlugin extends JavaPlugin {
         VaultCommand vaultCommand = new VaultCommand(
             this, backupManager, storageService, bankService,
             serverBankEnabled ? serverBankService : null, armoryService, moneyFormatter, upgradeRegistryRef::get,
-            () -> guiRef.get().vaultDialog, this::resolvePlayer, messagesService);
+            () -> guiRef.get().vaultDialog, () -> guiRef.get().serverBankDialog,
+            () -> serverBankHistorySettings, this::resolvePlayer, messagesService);
 
         Objects.requireNonNull(getCommand("hvault"), "hvault command not in plugin.yml")
             .setExecutor(vaultCommand);

@@ -6,17 +6,23 @@ import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.plugin.persistence.bank.BankAccountRepository;
 import dev.invisiblespiders.havenvault.plugin.persistence.bank.InsufficientBankBalanceException;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankRefundRecord;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankRepository;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankTransactionRecord;
+import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankTransactionType;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankHistoryEntry;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankLedgerResult;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestoneChange;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestoneSnapshot;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestones;
+import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankRefundResult;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class ServerBankService {
@@ -169,6 +175,96 @@ public final class ServerBankService {
         }
     }
 
+    public VaultResult<List<ServerBankHistoryEntry>> recentAdminDeposits(int limit) {
+        try {
+            return VaultResult.success(historyEntries(repository.recentPlayerContributions(limit)));
+        } catch (SQLException | RuntimeException e) {
+            return serverBankError(e);
+        }
+    }
+
+    public VaultResult<List<ServerBankHistoryEntry>> recentAdminTransactions(int limit) {
+        try {
+            return VaultResult.success(historyEntries(repository.recentTransactions(limit)));
+        } catch (SQLException | RuntimeException e) {
+            return serverBankError(e);
+        }
+    }
+
+    public VaultResult<ServerBankRefundResult> refundDonation(
+        long transactionId,
+        String actorName,
+        String reason
+    ) {
+        Objects.requireNonNull(actorName, "actorName");
+        if (reason == null || reason.isBlank()) {
+            return VaultResult.failure(VaultFailure.STORAGE_ERROR, "Refund reason is required.");
+        }
+        String normalizedReason = reason.trim();
+
+        try {
+            Optional<ServerBankTransactionRecord> originalMaybe = repository.findTransaction(transactionId);
+            if (originalMaybe.isEmpty()) {
+                return VaultResult.failure(
+                    VaultFailure.STORAGE_ERROR,
+                    "Unknown server-bank transaction: " + transactionId
+                );
+            }
+
+            ServerBankTransactionRecord original = originalMaybe.orElseThrow();
+            if (!isRefundableDonation(original)) {
+                return VaultResult.failure(
+                    VaultFailure.STORAGE_ERROR,
+                    "Server-bank transaction " + transactionId + " is not refundable."
+                );
+            }
+            UUID playerId = original.playerId().orElse(null);
+            if (playerId == null) {
+                return VaultResult.failure(
+                    VaultFailure.STORAGE_ERROR,
+                    "Server-bank transaction " + transactionId + " has no player UUID."
+                );
+            }
+            if (repository.findRefundByOriginalTransactionId(transactionId).isPresent()) {
+                return VaultResult.failure(
+                    VaultFailure.STORAGE_ERROR,
+                    "Server-bank transaction " + transactionId + " is already refunded."
+                );
+            }
+
+            ServerBankBalanceRecord currentBalance = repository.balance();
+            if (currentBalance.balance().compareTo(original.amount()) < 0) {
+                return VaultResult.failure(
+                    VaultFailure.INSUFFICIENT_FUNDS,
+                    "Insufficient server-bank balance for refund."
+                );
+            }
+            if (economy == null || !economy.isMoneyAvailable()) return economyFailure();
+
+            double refundAmount = original.amount().setScale(2, RoundingMode.HALF_UP).doubleValue();
+            if (!economy.deposit(playerId, refundAmount)) {
+                return VaultResult.failure(VaultFailure.ECONOMY_UNAVAILABLE, "Economy payout failed.");
+            }
+
+            try {
+                ServerBankMilestoneSnapshot previous = milestones.snapshot(currentBalance.balance());
+                ServerBankRefundRecord refund = repository.recordRefund(original, actorName, normalizedReason);
+                ServerBankBalanceRecord updatedBalance = repository.balance();
+                ServerBankMilestoneSnapshot current = milestones.snapshot(updatedBalance.balance());
+                return VaultResult.success(new ServerBankRefundResult(
+                    original,
+                    refund,
+                    updatedBalance,
+                    ServerBankMilestoneChange.between(previous, current)
+                ));
+            } catch (SQLException | RuntimeException e) {
+                return compensateRefundPayout(playerId, refundAmount, e);
+            }
+        } catch (SQLException | RuntimeException e) {
+            return serverBankError(e);
+        }
+    }
+
     public ServerBankMilestoneSnapshot milestoneSnapshot() {
         return balance()
             .value()
@@ -178,6 +274,18 @@ public final class ServerBankService {
 
     private ServerBankMilestoneSnapshot currentSnapshot() throws SQLException {
         return milestones.snapshot(repository.balance().balance());
+    }
+
+    private List<ServerBankHistoryEntry> historyEntries(List<ServerBankTransactionRecord> transactions)
+        throws SQLException {
+        List<ServerBankHistoryEntry> entries = new ArrayList<>(transactions.size());
+        for (ServerBankTransactionRecord transaction : transactions) {
+            entries.add(new ServerBankHistoryEntry(
+                transaction,
+                repository.findRefundByOriginalTransactionId(transaction.id())
+            ));
+        }
+        return List.copyOf(entries);
     }
 
     private ServerBankLedgerResult ledgerResult(
@@ -191,6 +299,12 @@ public final class ServerBankService {
     private static BigDecimal normalizePositive(BigDecimal amount) {
         BigDecimal normalized = amount.setScale(2, RoundingMode.HALF_UP);
         return normalized.compareTo(BigDecimal.ZERO) > 0 ? normalized : null;
+    }
+
+    private static boolean isRefundableDonation(ServerBankTransactionRecord transaction) {
+        if (transaction.type() != ServerBankTransactionType.PLAYER_DONATION) return false;
+        String reason = transaction.reason().orElse("");
+        return reason.equals("donation") || reason.equals("bank-transfer");
     }
 
     private static <T> VaultResult<T> economyFailure() {
@@ -246,6 +360,32 @@ public final class ServerBankService {
                     + " Bank compensation failed: "
                     + compensationFailure.getMessage()
                     + "; staff must reconcile."
+            );
+        }
+    }
+
+    private VaultResult<ServerBankRefundResult> compensateRefundPayout(
+        UUID playerId,
+        double refundAmount,
+        Exception repositoryFailure
+    ) {
+        try {
+            if (economy.withdraw(playerId, refundAmount)) {
+                return serverBankError(repositoryFailure);
+            }
+            return VaultResult.failure(
+                VaultFailure.STORAGE_ERROR,
+                repositoryFailure.getMessage()
+                    + " Refund compensation failed; staff must complete manual reconciliation."
+            );
+        } catch (RuntimeException compensationFailure) {
+            repositoryFailure.addSuppressed(compensationFailure);
+            return VaultResult.failure(
+                VaultFailure.STORAGE_ERROR,
+                repositoryFailure.getMessage()
+                    + " Refund compensation failed: "
+                    + compensationFailure.getMessage()
+                    + "; staff must complete manual reconciliation."
             );
         }
     }

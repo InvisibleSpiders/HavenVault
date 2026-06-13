@@ -142,6 +142,9 @@ class PluginDescriptorTest {
         assertMessage(messages, "admin.backup-failed");
         assertMessage(messages, "admin.server-bank.adjusted");
         assertMessage(messages, "admin.server-bank.history-empty");
+        assertMessage(messages, "admin.server-bank.history-failed");
+        assertMessage(messages, "admin.server-bank.deposit-row");
+        assertMessage(messages, "admin.server-bank.transaction-row");
         assertMessage(messages, "admin.server-bank.refund-success");
     }
 
