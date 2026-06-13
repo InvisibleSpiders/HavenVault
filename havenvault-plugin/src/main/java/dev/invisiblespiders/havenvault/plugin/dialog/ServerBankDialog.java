@@ -125,7 +125,6 @@ public final class ServerBankDialog {
             snapshot.next().isPresent() ? settings.nextMilestoneLine : settings.maxMilestoneLine,
             vars
         )));
-        appendContributions(player, body, serverBankService, moneyFormatter, settings, historySettings);
 
         ClickCallback.Options opts = BankDialog.oneTimeOpts();
         ClickCallback.Options unlimitedOpts = ClickCallback.Options.builder()
@@ -152,6 +151,8 @@ public final class ServerBankDialog {
                 economy, serverBankService, moneyFormatter, upgradeRegistry, bankSettings, settings, fundingSource,
                 historySettings, messages, opts));
         }
+        buttons.add(historyBtn(player, bankService, storageService, economy, serverBankService, moneyFormatter,
+            upgradeRegistry, bankSettings, settings, fundingSource, historySettings, messages, opts));
 
         ActionButton confirmBtn = ActionButton.builder(settings.component(player, settings.confirmLabel, Map.of())
                 .color(NamedTextColor.GREEN))
@@ -235,35 +236,6 @@ public final class ServerBankDialog {
         return vars;
     }
 
-    private static void appendContributions(
-        Player player,
-        List<DialogBody> body,
-        ServerBankService serverBankService,
-        MoneyFormatter moneyFormatter,
-        GuiSettings.ServerBankDialogSettings settings,
-        ServerBankHistorySettings historySettings
-    ) {
-        body.add(DialogBody.plainMessage(settings.component(player, settings.contributionsHeading, Map.of())));
-        VaultResult<List<ServerBankTransactionRecord>> result =
-            serverBankService.recentPlayerContributions(historySettings.publicContributionsLimit());
-        if (!result.succeeded()) {
-            body.add(DialogBody.plainMessage(settings.component(player, settings.contributionsUnavailable, Map.of())));
-            return;
-        }
-        List<ServerBankTransactionRecord> contributions = result.value().orElse(List.of());
-        if (contributions.isEmpty()) {
-            body.add(DialogBody.plainMessage(settings.component(player, settings.contributionsEmpty, Map.of())));
-            return;
-        }
-        for (ServerBankTransactionRecord contribution : contributions) {
-            body.add(DialogBody.plainMessage(settings.component(
-                player,
-                settings.contributionRowFormat,
-                contributionVars(moneyFormatter, contribution)
-            )));
-        }
-    }
-
     static Optional<BigDecimal> presetAmount(
         DonationPreset preset,
         int percent,
@@ -325,6 +297,31 @@ public final class ServerBankDialog {
                 }
                 donate(p, amount.orElseThrow(), bankService, storageService, economy, serverBankService, moneyFormatter,
                     upgradeRegistry, bankSettings, settings, selectedSource, historySettings, messages);
+            }, opts))
+            .build();
+    }
+
+    private static ActionButton historyBtn(
+        Player player,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        ServerBankService serverBankService,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        GuiSettings.BankDialogSettings bankSettings,
+        GuiSettings.ServerBankDialogSettings settings,
+        FundingSource fundingSource,
+        ServerBankHistorySettings historySettings,
+        Messages messages,
+        ClickCallback.Options opts
+    ) {
+        return ActionButton.builder(settings.component(player, settings.historyLabel, Map.of()))
+            .action(DialogAction.customClick((view, audience) -> {
+                if (!(audience instanceof Player p)) return;
+                FundingSource selectedSource = selectedFundingSource(view.getBoolean(SOURCE_KEY), fundingSource);
+                ServerBankContributionHistoryDialog.show(p, bankService, storageService, economy, serverBankService,
+                    moneyFormatter, upgradeRegistry, bankSettings, settings, selectedSource, historySettings, messages);
             }, opts))
             .build();
     }
