@@ -8,6 +8,7 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
 import dev.invisiblespiders.havenvault.plugin.dialog.BankDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
@@ -35,6 +36,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
     private final Supplier<GuiSettings.BankDialogSettings> dialogSettings;
     private final Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings;
     private final Messages messages;
+    private final ClaimChunkUpgradeService claimUpgradeService;
 
     public BankCommand(
         HavenVaultBankService bankService,
@@ -46,7 +48,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         Messages messages
     ) {
         this(bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, dialogSettings, null, messages);
+            null, dialogSettings, null, messages, null);
     }
 
     public BankCommand(
@@ -58,7 +60,8 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         ServerBankService serverBankService,
         Supplier<GuiSettings.BankDialogSettings> dialogSettings,
         Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
@@ -69,6 +72,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         this.dialogSettings = Objects.requireNonNull(dialogSettings, "dialogSettings");
         this.serverBankDialogSettings = serverBankDialogSettings;
         this.messages = Objects.requireNonNull(messages, "messages");
+        this.claimUpgradeService = claimUpgradeService;
     }
 
     @Override
@@ -80,7 +84,8 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             BankDialog.show(player, bankService, storageService, economy, moneyFormatter,
                 upgradeRegistry.get(), serverBankService, dialogSettings.get(),
-                serverBankDialogSettings != null ? serverBankDialogSettings.get() : null, messages);
+                serverBankDialogSettings != null ? serverBankDialogSettings.get() : null, messages,
+                claimUpgradeService);
             return true;
         }
         switch (args[0].toLowerCase()) {

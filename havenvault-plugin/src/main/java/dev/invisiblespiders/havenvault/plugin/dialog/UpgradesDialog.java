@@ -9,6 +9,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
@@ -43,10 +44,11 @@ public final class UpgradesDialog {
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
         GuiSettings.BankDialogSettings settings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, settings, null, messages);
+            null, settings, null, messages, claimUpgradeService);
     }
 
     public static void show(
@@ -59,7 +61,8 @@ public final class UpgradesDialog {
         ServerBankService serverBankService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         List<String> purchased = bankService.purchasedUpgrades(player.getUniqueId());
         List<UpgradeDefinition> upgrades = upgradeRegistry.all();
@@ -87,11 +90,11 @@ public final class UpgradesDialog {
                     if (!(audience instanceof Player p)) return;
                     if (action == UpgradeAction.CONFIRM) {
                         showConfirm(p, defId, bankService, storageService, economy, moneyFormatter,
-                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
                     } else if (action == UpgradeAction.EXPLAIN_LOCKED) {
                         explainLocked(p, def, economy, settings, messages);
                         UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
                     }
                 }, BankDialog.oneTimeOpts()))
                 .build());
@@ -101,7 +104,7 @@ public final class UpgradesDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -142,7 +145,8 @@ public final class UpgradesDialog {
         ServerBankService serverBankService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         UpgradeDefinition def = upgradeRegistry.find(upgradeId);
         if (def == null) {
@@ -156,7 +160,7 @@ public final class UpgradesDialog {
                 if (!(audience instanceof Player p)) return;
                 confirmPurchase(p, upgradeId, upgradeRegistry, bankService, storageService, economy, messages);
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -165,7 +169,7 @@ public final class UpgradesDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
             }, BankDialog.oneTimeOpts()))
             .build();
 

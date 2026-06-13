@@ -5,6 +5,7 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
 import dev.invisiblespiders.havenvault.plugin.dialog.UpgradesDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
@@ -26,6 +27,7 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
     private final Supplier<UpgradeRegistry> upgradeRegistry;
     private final Supplier<GuiSettings.BankDialogSettings> dialogSettings;
     private final Messages messages;
+    private final ClaimChunkUpgradeService claimUpgradeService;
 
     public UpgradesCommand(
         HavenVaultBankService bankService,
@@ -34,7 +36,8 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
         MoneyFormatter moneyFormatter,
         Supplier<UpgradeRegistry> upgradeRegistry,
         Supplier<GuiSettings.BankDialogSettings> dialogSettings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
@@ -43,6 +46,7 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
         this.upgradeRegistry = Objects.requireNonNull(upgradeRegistry, "upgradeRegistry");
         this.dialogSettings = Objects.requireNonNull(dialogSettings, "dialogSettings");
         this.messages = Objects.requireNonNull(messages, "messages");
+        this.claimUpgradeService = claimUpgradeService;
     }
 
     @Override
@@ -52,7 +56,7 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         UpgradesDialog.show(player, bankService, storageService, economy, moneyFormatter,
-            upgradeRegistry.get(), dialogSettings.get(), messages);
+            upgradeRegistry.get(), dialogSettings.get(), messages, claimUpgradeService);
         return true;
     }
 

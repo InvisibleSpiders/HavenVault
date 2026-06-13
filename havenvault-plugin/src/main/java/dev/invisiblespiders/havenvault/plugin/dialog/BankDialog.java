@@ -6,6 +6,7 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestoneSnapshot;
@@ -39,10 +40,11 @@ public final class BankDialog {
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
         GuiSettings.BankDialogSettings settings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, settings, null, messages);
+            null, settings, null, messages, claimUpgradeService);
     }
 
     public static void show(
@@ -55,7 +57,8 @@ public final class BankDialog {
         ServerBankService serverBankService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         BankAccountView account = bankService.account(player.getUniqueId());
 
@@ -99,7 +102,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankDepositDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, settings, messages);
+                    upgradeRegistry, settings, messages, claimUpgradeService);
             }, opts))
             .build();
 
@@ -108,7 +111,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankWithdrawDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, settings, messages);
+                    upgradeRegistry, settings, messages, claimUpgradeService);
             }, opts))
             .build();
 
@@ -117,7 +120,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
             }, opts))
             .build();
 
