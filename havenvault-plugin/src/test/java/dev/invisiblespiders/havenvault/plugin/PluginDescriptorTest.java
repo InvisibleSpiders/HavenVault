@@ -43,6 +43,8 @@ class PluginDescriptorTest {
         assertPermission(pluginDescriptor, "havenvault.bank");
         assertPermission(pluginDescriptor, "havenvault.serverbank");
         assertPermission(pluginDescriptor, "havenvault.serverbank.exempt.interest");
+        assertPermission(pluginDescriptor, "havenvault.serverbank.exempt.voting");
+        assertPermission(pluginDescriptor, "havenvault.serverbank.exempt.rewards");
         assertPermission(pluginDescriptor, "havenvault.armory");
         assertPermission(pluginDescriptor, "havenvault.admin.storage");
         assertPermission(pluginDescriptor, "havenvault.admin.bank");
@@ -111,6 +113,13 @@ class PluginDescriptorTest {
         assertThat(config.getInt("server-bank.history.admin-deposits-limit")).isEqualTo(10);
         assertThat(config.getInt("server-bank.history.admin-transactions-limit")).isEqualTo(10);
         assertThat(config.getBoolean("server-bank.refunds.enabled")).isTrue();
+        assertThat(config.getBoolean("server-bank.voting.enabled")).isTrue();
+        assertThat(config.getString("server-bank.voting.duration")).isEqualTo("5m");
+        assertThat(config.getConfigurationSection("server-bank.events.community-payout")).isNotNull();
+        assertThat(config.getConfigurationSection("server-bank.events.item-giveaway")).isNotNull();
+        assertThat(config.getConfigurationSection("server-bank.events.interest-party")).isNotNull();
+        assertThat(config.getConfigurationSection("server-bank.events.command-celebration")).isNotNull();
+        assertThat(config.getString("server-bank.rewards.expire-after")).isEqualTo("7d");
         assertThat(config.getString("date.timezone")).isEqualTo("system");
 
         assertThat(config.getConfigurationSection("armory")).isNotNull();
@@ -158,6 +167,8 @@ class PluginDescriptorTest {
         assertThat(messages.getString("server-bank.bank-transfer-success")).contains("Your Bank", "Server Bank");
         assertThat(gui.getString("gui.dialogs.server-bank.bank-balance-line")).contains("Your Bank");
         assertThat(gui.getString("gui.dialogs.server-bank.server-balance-line")).contains("Server Bank");
+        assertThat(gui.getString("gui.dialogs.server-bank.history-label")).isEqualTo("History");
+        assertThat(gui.getString("gui.dialogs.server-bank.contributions-title")).isEqualTo("Server Bank History");
     }
 
     private static YamlConfiguration load(String resourceName) {

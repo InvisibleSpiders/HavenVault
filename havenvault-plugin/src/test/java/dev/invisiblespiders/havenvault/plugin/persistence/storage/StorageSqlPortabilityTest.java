@@ -24,7 +24,8 @@ class StorageSqlPortabilityTest {
                 "V3__bank_foundation.sql",
                 "V4__armory_foundation.sql",
                 "V5__server_bank_foundation.sql",
-                "V6__server_bank_refunds.sql"
+                "V6__server_bank_refunds.sql",
+                "V7__server_bank_voting.sql"
             );
     }
 

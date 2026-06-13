@@ -65,6 +65,12 @@ permissions:
   havenvault.serverbank.exempt.interest:
     description: Exempts a player from server bank milestone interest bonuses.
     default: false
+  havenvault.serverbank.exempt.voting:
+    description: Exempts a player from server bank voting.
+    default: false
+  havenvault.serverbank.exempt.rewards:
+    description: Exempts a player from server bank event rewards.
+    default: false
   havenvault.armory:
     description: Allows use of armory gear sets.
     default: true
