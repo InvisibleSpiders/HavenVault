@@ -9,6 +9,9 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimUpgradeConfig;
+import dev.invisiblespiders.havenvault.plugin.claim.PurchaseResult;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
@@ -43,10 +46,11 @@ public final class UpgradesDialog {
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
         GuiSettings.BankDialogSettings settings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, settings, null, messages);
+            null, settings, null, messages, claimUpgradeService);
     }
 
     public static void show(
@@ -59,7 +63,8 @@ public final class UpgradesDialog {
         ServerBankService serverBankService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         List<String> purchased = bankService.purchasedUpgrades(player.getUniqueId());
         List<UpgradeDefinition> upgrades = upgradeRegistry.all();
@@ -87,21 +92,55 @@ public final class UpgradesDialog {
                     if (!(audience instanceof Player p)) return;
                     if (action == UpgradeAction.CONFIRM) {
                         showConfirm(p, defId, bankService, storageService, economy, moneyFormatter,
-                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
                     } else if (action == UpgradeAction.EXPLAIN_LOCKED) {
                         explainLocked(p, def, economy, settings, messages);
                         UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
                     }
                 }, BankDialog.oneTimeOpts()))
                 .build());
+        }
+
+        if (claimUpgradeService != null && claimUpgradeService.isAvailable()) {
+            ClaimUpgradeConfig claimCfg = claimUpgradeService.config();
+            int currentLimit = claimUpgradeService.getCurrentLimit(player.getUniqueId());
+
+            for (ClaimUpgradeConfig.BulkOption opt : claimCfg.bulkOptions()) {
+                double cost = claimUpgradeService.computeCostForPlayer(currentLimit, opt.chunks(), opt.discount());
+                String costLabel = formatClaimCost(claimCfg, economy, cost, opt.chunks());
+                String plural = opt.chunks() == 1 ? "Chunk" : "Chunks";
+                Component label = Component.text(
+                    "+" + opt.chunks() + " " + plural + " — " + costLabel
+                ).color(NamedTextColor.AQUA);
+
+                Component tooltip = buildClaimTooltip(claimCfg, economy, currentLimit, opt.chunks(), opt.discount());
+
+                buttons.add(ActionButton.builder(label)
+                    .tooltip(tooltip)
+                    .action(DialogAction.customClick((view, audience) -> {
+                        if (!(audience instanceof Player p)) return;
+                        PurchaseResult result = claimUpgradeService.purchase(
+                            p, economy, opt.chunks(), opt.discount());
+                        if (result.success()) {
+                            p.sendMessage(Component.text(
+                                "+" + opt.chunks() + " chunk(s) purchased. New limit: "
+                                + result.newLimit() + ".", NamedTextColor.GREEN));
+                        } else {
+                            p.sendMessage(Component.text(result.message(), NamedTextColor.RED));
+                        }
+                        UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
+                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                    }, BankDialog.oneTimeOpts()))
+                    .build());
+            }
         }
 
         ActionButton bankBtn = ActionButton.builder(settings.component(player, settings.backLabel, Map.of()))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -142,7 +181,8 @@ public final class UpgradesDialog {
         ServerBankService serverBankService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
-        Messages messages
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
     ) {
         UpgradeDefinition def = upgradeRegistry.find(upgradeId);
         if (def == null) {
@@ -156,7 +196,7 @@ public final class UpgradesDialog {
                 if (!(audience instanceof Player p)) return;
                 confirmPurchase(p, upgradeId, upgradeRegistry, bankService, storageService, economy, messages);
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -165,7 +205,7 @@ public final class UpgradesDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -258,6 +298,36 @@ public final class UpgradesDialog {
                 Map.of("requirement", req.describe()))).append(Component.newline());
         }
         return costs;
+    }
+
+    private static String formatClaimCost(ClaimUpgradeConfig cfg, HavenEconomyService economy,
+                                          double cost, int chunks) {
+        return switch (cfg.currency()) {
+            case "money" -> economy != null
+                ? economy.format(cost)
+                : String.format("$%.2f", cost);
+            case "xp" -> (int) Math.ceil(cost) + " XP Levels";
+            case "item" -> (cfg.itemAmount() * chunks) + "x "
+                + cfg.itemMaterial().name().toLowerCase().replace('_', ' ');
+            default -> String.format("%.2f", cost);
+        };
+    }
+
+    private static Component buildClaimTooltip(ClaimUpgradeConfig cfg, HavenEconomyService economy,
+                                               int currentLimit, int chunks, double discount) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Current limit: ").append(currentLimit)
+          .append(" → New limit: ").append(currentLimit + chunks);
+        if (discount > 0) {
+            sb.append(String.format(" (%.0f%% discount)", discount * 100));
+        }
+        double total = ClaimChunkUpgradeService.computeCost(
+            cfg.baseCost(), cfg.costMultiplier(), currentLimit, cfg.defaultLimit(), chunks, discount);
+        if ("money".equals(cfg.currency())) {
+            sb.append("\nTotal: ").append(economy != null
+                ? economy.format(total) : String.format("$%.2f", total));
+        }
+        return Component.text(sb.toString());
     }
 
     static void confirmPurchase(

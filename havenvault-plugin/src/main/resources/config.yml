@@ -202,3 +202,21 @@ date:
   timezone: system
   storage-format: yyyy-MM-dd'T'HH:mm:ssXXX
   display-format: yyyy-MM-dd HH:mm z
+
+claim-upgrades:
+  enabled: true
+  default-limit: 10            # keep in sync with LandClaims default-claim-limit
+  base-cost: 500.0
+  cost-multiplier: 1.1
+  currency: money              # money | xp | item
+  item-currency:
+    material: DIAMOND
+    amount: 1
+  bulk-options:
+    - chunks: 1
+    - chunks: 5
+      discount: 0.05
+    - chunks: 10
+      discount: 0.10
+    - chunks: 25
+      discount: 0.15
