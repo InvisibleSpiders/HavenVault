@@ -1,5 +1,6 @@
 package dev.invisiblespiders.havenvault.plugin;
 
+import com.nick.landclaims.api.limit.LandClaimsLimitService;
 import dev.invisiblespiders.haven.api.HavenAPI;
 import dev.invisiblespiders.haven.api.service.HavenDataSource;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
@@ -16,6 +17,8 @@ import dev.invisiblespiders.havenvault.plugin.backup.ServerBankBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.StorageBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.UpgradesBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestConfig;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimUpgradeConfig;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestEngine;
 import dev.invisiblespiders.havenvault.plugin.bank.BankLoginListener;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
@@ -106,6 +109,11 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         HavenEconomyService economyService = resolveEconomy();
 
+        LandClaimsLimitService landClaimsLimitService = resolveLandClaims();
+        ClaimUpgradeConfig claimUpgradeConfig = ClaimUpgradeConfig.from(getConfig());
+        ClaimChunkUpgradeService claimUpgradeService =
+            new ClaimChunkUpgradeService(claimUpgradeConfig, landClaimsLimitService, getLogger());
+
         String bankCurrencyId = getConfig().getString("bank.economy.currency-id", "");
         if (economyService != null && !bankCurrencyId.isBlank()) {
             economyService.setMoneyCurrencyId(bankCurrencyId);
@@ -181,7 +189,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         VaultCommand vaultCommand = new VaultCommand(
             this, backupManager, storageService, bankService,
             serverBankEnabled ? serverBankService : null, armoryService, moneyFormatter, upgradeRegistryRef::get,
-            () -> guiRef.get().vaultDialog, this::resolvePlayer, messagesService);
+            () -> guiRef.get().vaultDialog, this::resolvePlayer, messagesService, landClaimsLimitService);
 
         Objects.requireNonNull(getCommand("hvault"), "hvault command not in plugin.yml")
             .setExecutor(vaultCommand);
@@ -193,7 +201,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         BankCommand bankCommand = new BankCommand(bankService, storageService, economyService, moneyFormatter,
             upgradeRegistryRef::get, serverBankEnabled ? serverBankService : null,
-            () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog, messagesService);
+            () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog, messagesService, claimUpgradeService);
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
             .setExecutor(bankCommand);
         Objects.requireNonNull(getCommand("bank")).setTabCompleter(bankCommand);
@@ -217,7 +225,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         }
 
         UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService, moneyFormatter,
-            upgradeRegistryRef::get, () -> guiRef.get().bankDialog, messagesService);
+            upgradeRegistryRef::get, () -> guiRef.get().bankDialog, messagesService, claimUpgradeService);
         Objects.requireNonNull(getCommand("upgrades"), "upgrades command not in plugin.yml")
             .setExecutor(upgradesCommand);
         Objects.requireNonNull(getCommand("upgrades")).setTabCompleter(upgradesCommand);
@@ -283,6 +291,15 @@ public final class HavenVaultPlugin extends JavaPlugin {
                 + e.getMessage());
             return null;
         }
+    }
+
+    private LandClaimsLimitService resolveLandClaims() {
+        LandClaimsLimitService svc =
+            getServer().getServicesManager().load(LandClaimsLimitService.class);
+        if (svc == null) {
+            getLogger().info("LandClaims not installed — claim chunk upgrades disabled.");
+        }
+        return svc;
     }
 
     @SuppressWarnings("deprecation")

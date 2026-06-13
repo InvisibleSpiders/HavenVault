@@ -8,6 +8,7 @@ depend:
   - HavenCore
 softdepend:
   - PlaceholderAPI
+  - LandClaims
 commands:
   hvault:
     description: Opens the HavenVault navigation menu.
@@ -83,6 +84,9 @@ permissions:
   havenvault.admin.backup:
     description: Allows administration of HavenVault backups.
     default: op
+  havenvault.admin.claim:
+    description: Allows administration of player claim chunk limits.
+    default: op
   havenvault.armory.rename.color:
     description: Allows color codes (&0-9, &a-f) in armory set names.
     default: true
@@ -112,4 +116,5 @@ permissions:
       havenvault.admin.serverbank: true
       havenvault.admin.armory: true
       havenvault.admin.backup: true
+      havenvault.admin.claim: true
       havenvault.armory.rename: true

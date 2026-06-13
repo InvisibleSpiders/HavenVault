@@ -1,5 +1,6 @@
 package dev.invisiblespiders.havenvault.plugin.command;
 
+import com.nick.landclaims.api.limit.LandClaimsLimitService;
 import dev.invisiblespiders.havenvault.api.model.Capacity;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
@@ -46,6 +47,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     private final Supplier<GuiSettings.VaultDialogSettings> vaultDialogSettings;
     private final Function<String, Optional<UUID>> playerResolver;
     private final Messages messages;
+    private final LandClaimsLimitService landClaimsLimitService; // nullable
 
     public VaultCommand(
         JavaPlugin plugin,
@@ -58,7 +60,8 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         Supplier<UpgradeRegistry> upgradeRegistry,
         Supplier<GuiSettings.VaultDialogSettings> vaultDialogSettings,
         Function<String, Optional<UUID>> playerResolver,
-        Messages messages
+        Messages messages,
+        LandClaimsLimitService landClaimsLimitService
     ) {
         this.plugin = plugin;
         this.backupManager = backupManager;
@@ -71,6 +74,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         this.vaultDialogSettings = vaultDialogSettings;
         this.playerResolver = playerResolver;
         this.messages = messages;
+        this.landClaimsLimitService = landClaimsLimitService;
     }
 
     public VaultCommand(
@@ -95,7 +99,8 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             upgradeRegistry,
             vaultDialogSettings,
             playerResolver,
-            messages
+            messages,
+            null
         );
     }
 
@@ -114,7 +119,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
 
     private boolean handleAdmin(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|serverbank|armory|backup> ...");
+            messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|serverbank|armory|backup|claim> ...");
             return true;
         }
         switch (args[1].toLowerCase()) {
@@ -123,7 +128,8 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             case "serverbank" -> handleAdminServerBank(sender, args);
             case "armory"  -> handleAdminArmory(sender, args);
             case "backup"  -> handleAdminBackup(sender, args);
-            default        -> messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|serverbank|armory|backup> ...");
+            case "claim"   -> handleAdminClaim(sender, args);
+            default        -> messages.send(sender, "admin.usage", "Usage: /hvault admin <storage|bank|serverbank|armory|backup|claim> ...");
         }
         return true;
     }
@@ -567,13 +573,14 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1) return filterPrefix(List.of("admin"), args[0]);
         if (!args[0].equalsIgnoreCase("admin")) return List.of();
-        if (args.length == 2) return filterPrefix(List.of("storage", "bank", "serverbank", "armory", "backup"), args[1]);
+        if (args.length == 2) return filterPrefix(List.of("storage", "bank", "serverbank", "armory", "backup", "claim"), args[1]);
         return switch (args[1].toLowerCase()) {
             case "backup"  -> completeBackup(args);
             case "storage" -> completeStorage(sender, args);
             case "bank"    -> completeBank(sender, args);
             case "serverbank" -> completeServerBank(sender, args);
             case "armory"  -> completeArmory(sender, args);
+            case "claim"   -> completeClaim(sender, args);
             default        -> List.of();
         };
     }
@@ -644,6 +651,85 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         if (args.length == 7 && args[2].equalsIgnoreCase("slots") && args[3].equalsIgnoreCase("remove")) {
             return filterPrefix(List.of("--force"), args[6]);
         }
+        return List.of();
+    }
+
+    private void handleAdminClaim(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("havenvault.admin.claim")) {
+            sender.sendMessage("You do not have permission to administer claim limits.");
+            return;
+        }
+        if (landClaimsLimitService == null) {
+            sender.sendMessage("LandClaims is not installed.");
+            return;
+        }
+        if (args.length < 3 || !args[2].equalsIgnoreCase("limit")) {
+            sender.sendMessage("Usage: /hvault admin claim limit <set|add|remove> <player|uuid> <amount>");
+            return;
+        }
+        handleAdminClaimLimit(sender, args);
+    }
+
+    private void handleAdminClaimLimit(CommandSender sender, String[] args) {
+        if (args.length < 6) {
+            sender.sendMessage("Usage: /hvault admin claim limit <set|add|remove> <player|uuid> <amount>");
+            return;
+        }
+        String subcommand = args[3].toLowerCase();
+        String target = args[4];
+        int amount;
+        try {
+            amount = Integer.parseInt(args[5]);
+        } catch (NumberFormatException e) {
+            sender.sendMessage("Amount must be a positive integer.");
+            return;
+        }
+        if (amount < 1) {
+            sender.sendMessage("Amount must be at least 1.");
+            return;
+        }
+        Optional<UUID> playerId = resolveId(target);
+        if (playerId.isEmpty()) {
+            sender.sendMessage("Player not found: " + target);
+            return;
+        }
+        switch (subcommand) {
+            case "set" -> {
+                landClaimsLimitService.setLimit(playerId.get(), amount);
+                sender.sendMessage("Set " + target + " claim chunk limit to " + amount + ".");
+            }
+            case "add" -> {
+                landClaimsLimitService.addChunks(playerId.get(), amount);
+                int newLimit = landClaimsLimitService.getLimit(playerId.get());
+                sender.sendMessage("Added " + amount + " chunk(s) to " + target
+                    + ". New limit: " + newLimit + ".");
+            }
+            case "remove" -> {
+                landClaimsLimitService.removeChunks(playerId.get(), amount);
+                int newLimit = landClaimsLimitService.getLimit(playerId.get());
+                sender.sendMessage("Removed " + amount + " chunk(s) from " + target
+                    + ". New limit: " + newLimit + ".");
+            }
+            default -> sender.sendMessage(
+                "Usage: /hvault admin claim limit <set|add|remove> <player|uuid> <amount>");
+        }
+    }
+
+    private Optional<UUID> resolveId(String arg) {
+        try {
+            return Optional.of(UUID.fromString(arg));
+        } catch (IllegalArgumentException e) {
+            return playerResolver.apply(arg);
+        }
+    }
+
+    private List<String> completeClaim(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("havenvault.admin.claim")) return List.of();
+        if (args.length == 3) return filterPrefix(List.of("limit"), args[2]);
+        if (args.length == 4 && args[2].equalsIgnoreCase("limit")) {
+            return filterPrefix(List.of("set", "add", "remove"), args[3]);
+        }
+        if (args.length == 5 && args[2].equalsIgnoreCase("limit")) return onlinePlayerNames(args[4]);
         return List.of();
     }
 
