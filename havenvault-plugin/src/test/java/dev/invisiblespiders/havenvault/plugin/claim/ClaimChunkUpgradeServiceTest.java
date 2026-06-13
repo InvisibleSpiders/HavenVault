@@ -78,6 +78,22 @@ class ClaimChunkUpgradeServiceTest {
     }
 
     @Test
+    void rejectsWhenMoneyWithdrawFails() {
+        when(player.getUniqueId()).thenReturn(playerId);
+        when(limitService.getLimit(playerId)).thenReturn(10);
+        when(economy.isMoneyAvailable()).thenReturn(true);
+        when(economy.has(eq(playerId), anyDouble())).thenReturn(true);
+        when(economy.withdraw(eq(playerId), anyDouble())).thenReturn(false);
+
+        PurchaseResult result = service(true).purchase(player, economy, 1, 0.0);
+
+        assertFalse(result.success());
+        assertNotNull(result.message());
+        verify(economy).withdraw(eq(playerId), eq(500.0));
+        verify(limitService, never()).addChunks(any(), anyInt());
+    }
+
+    @Test
     void refundsMoneyWhenAddChunksFails() {
         when(player.getUniqueId()).thenReturn(playerId);
         when(limitService.getLimit(playerId)).thenReturn(10);
