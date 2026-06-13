@@ -156,8 +156,8 @@ gui:
     server-bank:
       title: "Server Bank"
       wallet-balance-line: "Wallet: {wallet}"
-      bank-balance-line: "Your bank: {bank_balance}"
-      server-balance-line: "Server bank: {server_bank}"
+      bank-balance-line: "Your Bank: {bank_balance}"
+      server-balance-line: "Server Bank: {server_bank}"
       next-milestone-line: "Next goal: {next_milestone} ({remaining} remaining)"
       max-milestone-line: "All server-bank milestones reached."
       bonus-interest-line: "Active bonus interest: {bonus_rate}"

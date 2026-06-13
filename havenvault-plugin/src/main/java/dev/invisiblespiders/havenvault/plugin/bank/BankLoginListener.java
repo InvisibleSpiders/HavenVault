@@ -54,7 +54,7 @@ public final class BankLoginListener implements Listener {
 
     private void sendInterestMessage(Player player, BigDecimal amount) {
         messages.send(player, "bank.login-collection",
-            "&aWelcome back. Your bank accrued &f{amount}&a while you were away.",
+            "&aWelcome back. Your Bank accrued &f{amount}&a while you were away.",
             moneyFormatter.vars("amount", amount));
     }
 }

@@ -116,11 +116,11 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
             result.value().ifPresent(balance -> messages.send(
                 sender,
                 "server-bank.balance",
-                "&6Server bank: &f{balance}",
+                "&6Server Bank: &f{balance}",
                 Map.of("balance", balance.balance().toPlainString())
             ));
         } else {
-            messages.send(sender, "server-bank.failed", "&cServer bank failed: {reason}",
+            messages.send(sender, "server-bank.failed", "&cServer Bank failed: {reason}",
                 Map.of("reason", result.message()));
         }
     }
@@ -151,7 +151,7 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
                 messages.send(
                 player,
                 "server-bank.deposit-success",
-                "&aDonated &f{amount}&a to the server bank. Balance: &f{balance}",
+                "&aDonated &f{amount}&a to the Server Bank. Balance: &f{balance}",
                 Map.of(
                     "amount", amount.get().toPlainString(),
                     "balance", balance.balance().toPlainString()

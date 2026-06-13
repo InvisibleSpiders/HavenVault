@@ -148,6 +148,18 @@ class PluginDescriptorTest {
         assertMessage(messages, "admin.server-bank.refund-success");
     }
 
+    @Test
+    void generatedDefaultsUseConfiguredBankDisplayNames() {
+        YamlConfiguration messages = load("messages.yml");
+        YamlConfiguration gui = load("gui.yml");
+
+        assertThat(messages.getString("bank.balance")).contains("Bank Balance");
+        assertThat(messages.getString("server-bank.balance")).contains("Server Bank");
+        assertThat(messages.getString("server-bank.bank-transfer-success")).contains("Your Bank", "Server Bank");
+        assertThat(gui.getString("gui.dialogs.server-bank.bank-balance-line")).contains("Your Bank");
+        assertThat(gui.getString("gui.dialogs.server-bank.server-balance-line")).contains("Server Bank");
+    }
+
     private static YamlConfiguration load(String resourceName) {
         File resource = new File(RESOURCES, resourceName);
         assertThat(resource).exists();

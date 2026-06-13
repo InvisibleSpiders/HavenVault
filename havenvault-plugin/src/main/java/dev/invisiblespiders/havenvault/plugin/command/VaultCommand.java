@@ -382,12 +382,12 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     private void handleAdminServerBank(CommandSender sender, String[] args) {
         if (!sender.hasPermission("havenvault.admin.serverbank")) {
             messages.send(sender, "admin.server-bank.no-permission",
-                "You do not have permission to administer the server bank.");
+                "You do not have permission to administer the Server Bank.");
             return;
         }
         if (serverBankService == null) {
             messages.send(sender, "admin.failed", "Failed: {reason}",
-                Map.of("reason", "Server bank service is unavailable."));
+                Map.of("reason", "Server Bank service is unavailable."));
             return;
         }
         if (args.length < 3) {
@@ -413,7 +413,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             result.value().ifPresent(balance -> messages.send(
                 sender,
                 "admin.server-bank.balance",
-                "Server bank balance: {balance}",
+                "Server Bank Balance: {balance}",
                 Map.of("balance", balance.balance().toPlainString())
             ));
         } else {
@@ -559,7 +559,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
                 messages.send(
                     sender,
                     "admin.server-bank.adjusted",
-                    "Server bank adjusted by {amount}. Balance: {balance}",
+                    "Server Bank adjusted by {amount}. Balance: {balance}",
                     Map.of(
                         "amount", adjustment.toPlainString(),
                         "balance", ledger.balance().balance().toPlainString()

@@ -501,8 +501,8 @@ public final class GuiSettings {
         private ServerBankDialogSettings(ConfigurationSection sec, TextFormatter formatter) {
             this.title = str(sec, "title", "Server Bank");
             this.walletBalanceLine = str(sec, "wallet-balance-line", "Wallet: {wallet}");
-            this.bankBalanceLine = str(sec, "bank-balance-line", "Your bank: {bank_balance}");
-            this.serverBalanceLine = str(sec, "server-balance-line", "Server bank: {server_bank}");
+            this.bankBalanceLine = str(sec, "bank-balance-line", "Your Bank: {bank_balance}");
+            this.serverBalanceLine = str(sec, "server-balance-line", "Server Bank: {server_bank}");
             this.nextMilestoneLine = str(sec, "next-milestone-line", "Next: {next_milestone} ({remaining} remaining)");
             this.maxMilestoneLine = str(sec, "max-milestone-line", "All milestones reached.");
             this.bonusInterestLine = str(sec, "bonus-interest-line", "Active bonus interest: {bonus_rate}");
