@@ -9,7 +9,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,9 @@ class ServerBankRepositoryTest {
     );
     private static final Path REFUND_MIGRATION = Path.of(
         "src/main/resources/db/havenvault/V6__server_bank_refunds.sql"
+    );
+    private static final Path VOTING_MIGRATION = Path.of(
+        "src/main/resources/db/havenvault/V7__server_bank_voting.sql"
     );
 
     @TempDir
@@ -198,12 +203,85 @@ class ServerBankRepositoryTest {
             .isInstanceOf(Exception.class);
     }
 
+    @Test
+    void votePersistenceTracksActiveVoteBallotsResolutionRewardsExecutionsAndBoosts() throws Exception {
+        ServerBankRepository repo = new ServerBankRepository(migratedDataSource("voting.db"));
+        UUID playerId = UUID.fromString("00000000-0000-0000-0000-000000000505");
+        Instant closesAt = Instant.parse("2026-06-13T01:15:00Z");
+        Instant expiresAt = Instant.parse("2026-06-20T01:15:00Z");
+
+        ServerBankVoteRecord vote = repo.createVote(
+            "community-payout",
+            "Community Payout",
+            "Pays eligible players",
+            new BigDecimal("10000.00"),
+            Optional.of(new BigDecimal("5000.00")),
+            true,
+            closesAt,
+            "{\"event\":\"community-payout\"}"
+        );
+
+        assertThat(repo.findActiveVote()).contains(vote);
+
+        ServerBankBallotRecord ballot =
+            repo.recordBallot(vote.id(), playerId, "SpiderFriend", "YES");
+        assertThat(ballot.choice()).isEqualTo("YES");
+        assertThatThrownBy(() -> repo.recordBallot(vote.id(), playerId, "SpiderFriend", "NO"))
+            .isInstanceOf(Exception.class);
+
+        ServerBankVoteResultRecord result =
+            repo.resolveVote(vote.id(), "PASSED", 1, 0, 0, "threshold-met");
+        assertThat(result.outcome()).isEqualTo("PASSED");
+        assertThat(repo.findActiveVote()).isEmpty();
+
+        ServerBankEventExecutionRecord execution =
+            repo.recordEventExecution(vote.id(), "community-payout", "pay", "SUCCESS", "paid 1 player");
+        assertThat(execution.actionType()).isEqualTo("pay");
+
+        ServerBankQueuedRewardRecord reward = repo.queueReward(
+            vote.id(),
+            "community-payout",
+            playerId,
+            "SpiderFriend",
+            "pay",
+            "{\"amount\":\"250.00\"}",
+            expiresAt
+        );
+        assertThat(repo.claimQueuedReward(reward.id(), Instant.parse("2026-06-14T01:15:00Z"))).isTrue();
+        assertThat(repo.claimQueuedReward(reward.id(), Instant.parse("2026-06-14T01:16:00Z"))).isFalse();
+
+        ServerBankQueuedRewardRecord expiringReward = repo.queueReward(
+            vote.id(),
+            "community-payout",
+            UUID.fromString("00000000-0000-0000-0000-000000000606"),
+            "OfflineFriend",
+            "item",
+            "{\"material\":\"DIAMOND\",\"amount\":3}",
+            expiresAt
+        );
+        assertThat(repo.expireQueuedRewards(Instant.parse("2026-06-21T01:15:00Z"))).isEqualTo(1);
+        assertThat(repo.claimQueuedReward(expiringReward.id(), Instant.parse("2026-06-21T01:16:00Z"))).isFalse();
+
+        ServerBankInterestBoostRecord boost = repo.recordInterestBoost(
+            vote.id(),
+            "Interest Party",
+            new BigDecimal("0.0025"),
+            Instant.parse("2026-06-13T01:15:00Z"),
+            Instant.parse("2026-06-13T02:15:00Z")
+        );
+        assertThat(repo.activeInterestBoosts(Instant.parse("2026-06-13T01:30:00Z"))).contains(boost);
+        assertThat(repo.activeInterestBoosts(Instant.parse("2026-06-13T02:30:00Z"))).isEmpty();
+    }
+
     private DataSource migratedDataSource(String fileName) throws Exception {
         DataSource ds = new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve(fileName));
         try (Connection c = ds.getConnection(); Statement s = c.createStatement()) {
             s.executeUpdate(Files.readString(MIGRATION));
             if (Files.exists(REFUND_MIGRATION)) {
                 s.executeUpdate(Files.readString(REFUND_MIGRATION));
+            }
+            if (Files.exists(VOTING_MIGRATION)) {
+                s.executeUpdate(Files.readString(VOTING_MIGRATION));
             }
         }
         return ds;
