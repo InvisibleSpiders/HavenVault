@@ -84,7 +84,7 @@ public final class ServerBankDialog {
         BankAccountView account = bankService.account(player.getUniqueId());
         VaultResult<ServerBankBalanceRecord> serverBalanceResult = serverBankService.balance();
         if (!serverBalanceResult.succeeded()) {
-            messages.sendComponent(player, "server-bank.failed", "&cServer bank failed: {reason}",
+            messages.sendComponent(player, "server-bank.failed", "&cServer Bank failed: {reason}",
                 Map.of("reason", serverBalanceResult.message()));
             return;
         }
@@ -280,11 +280,11 @@ public final class ServerBankDialog {
                 moneyFormatter.putVars(messageVars, "balance", ledger.balance().balance());
                 if (fundingSource == FundingSource.WALLET) {
                     messages.sendComponent(player, "server-bank.deposit-success",
-                        "&aDonated &f{amount}&a to the server bank. Balance: &f{balance}",
+                        "&aDonated &f{amount}&a to the Server Bank. Balance: &f{balance}",
                         messageVars);
                 } else {
                     messages.sendComponent(player, "server-bank.bank-transfer-success",
-                        "&aMoved &f{amount}&a from your bank to the server bank. Server balance: &f{balance}",
+                        "&aMoved &f{amount}&a from Your Bank to the Server Bank. Server Balance: &f{balance}",
                         messageVars);
                 }
                 ServerBankAnnouncements.announce(player.getServer(), messages, moneyFormatter, ledger.milestoneChange());
@@ -293,7 +293,7 @@ public final class ServerBankDialog {
             if (fundingSource == FundingSource.WALLET) {
                 messages.sendComponent(player, "server-bank.insufficient-wallet", "&cInsufficient wallet balance.");
             } else {
-                messages.sendComponent(player, "server-bank.insufficient-bank", "&cInsufficient bank balance.");
+                messages.sendComponent(player, "server-bank.insufficient-bank", "&cInsufficient Bank Balance.");
             }
         } else {
             messages.sendComponent(player, "server-bank.deposit-failed", "&cServer-bank deposit failed: {reason}",

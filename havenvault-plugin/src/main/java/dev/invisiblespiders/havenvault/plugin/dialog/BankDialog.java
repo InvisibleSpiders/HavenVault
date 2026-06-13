@@ -99,7 +99,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankDepositDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, settings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
             }, opts))
             .build();
 
@@ -108,7 +108,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankWithdrawDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, settings, messages);
+                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages);
             }, opts))
             .build();
 

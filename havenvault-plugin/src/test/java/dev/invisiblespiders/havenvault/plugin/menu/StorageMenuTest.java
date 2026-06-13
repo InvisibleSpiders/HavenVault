@@ -22,6 +22,11 @@ class StorageMenuTest {
     }
 
     @Test
+    void friendlyNameTitleCasesEachMaterialWord() {
+        assertThat(StorageMenu.friendlyMaterialName(Material.OAK_WOOD)).isEqualTo("Oak Wood");
+    }
+
+    @Test
     void pageListConfigReadsModeLimitAndFormats() {
         YamlConfiguration config = new YamlConfiguration();
         config.set("gui.storage.page-list.mode", "fullest-slots");

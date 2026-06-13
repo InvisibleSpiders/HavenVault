@@ -27,6 +27,6 @@ public final class MoneyRequirement implements UpgradeRequirement {
 
     @Override
     public String describe() {
-        return amount.stripTrailingZeros().toPlainString() + " coins";
+        return amount.stripTrailingZeros().toPlainString();
     }
 }
