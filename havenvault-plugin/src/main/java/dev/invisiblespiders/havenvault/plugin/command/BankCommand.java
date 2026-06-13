@@ -103,7 +103,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         if (result.succeeded()) {
             result.value().ifPresent(acc ->
                 messages.send(player, "bank.deposit-success",
-                    "&aDeposited &f{amount}&a. Bank balance: &f{balance}",
+                    "&aDeposited &f{amount}&a. Bank Balance: &f{balance}",
                     moneyVars("amount", amount, "balance", acc.balance())));
         } else {
             messages.send(player, "bank.deposit-failed", "&cDeposit failed: {reason}",
@@ -122,11 +122,11 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         if (result.succeeded()) {
             result.value().ifPresent(acc ->
                 messages.send(player, "bank.withdraw-success",
-                    "&aWithdrew &f{amount}&a. Bank balance: &f{balance}",
+                    "&aWithdrew &f{amount}&a. Bank Balance: &f{balance}",
                     moneyVars("amount", amount, "balance", acc.balance())));
         } else {
             if (result.failure().filter(f -> f == VaultFailure.INSUFFICIENT_FUNDS).isPresent()) {
-                messages.send(player, "bank.insufficient-balance", "&cInsufficient bank balance.");
+                messages.send(player, "bank.insufficient-balance", "&cInsufficient Bank Balance.");
             } else {
                 messages.send(player, "bank.withdraw-failed", "&cWithdrawal failed: {reason}",
                     Map.of("reason", result.message()));
@@ -136,7 +136,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
 
     private void handleBalance(Player player) {
         BankAccountView acc = bankService.account(player.getUniqueId());
-        messages.send(player, "bank.balance", "&6Bank balance: &f{balance} &7/ &f{cap}",
+        messages.send(player, "bank.balance", "&6Bank Balance: &f{balance} &7/ &f{cap}",
             moneyVars("balance", acc.balance(), "cap", acc.balanceCap()));
     }
 
