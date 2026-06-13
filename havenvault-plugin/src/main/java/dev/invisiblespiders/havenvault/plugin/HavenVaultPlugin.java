@@ -1,6 +1,5 @@
 package dev.invisiblespiders.havenvault.plugin;
 
-import com.nick.landclaims.api.limit.LandClaimsLimitService;
 import dev.invisiblespiders.haven.api.HavenAPI;
 import dev.invisiblespiders.haven.api.service.HavenDataSource;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
@@ -17,7 +16,9 @@ import dev.invisiblespiders.havenvault.plugin.backup.ServerBankBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.StorageBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.UpgradesBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestConfig;
+import dev.invisiblespiders.havenvault.plugin.claim.BukkitLandClaimsLimitService;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimLimitService;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimUpgradeConfig;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestEngine;
 import dev.invisiblespiders.havenvault.plugin.bank.BankLoginListener;
@@ -110,7 +111,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         HavenEconomyService economyService = resolveEconomy();
 
-        LandClaimsLimitService landClaimsLimitService = resolveLandClaims();
+        ClaimLimitService landClaimsLimitService = resolveLandClaims();
         ClaimUpgradeConfig claimUpgradeConfig = ClaimUpgradeConfig.from(getConfig());
         ClaimChunkUpgradeService claimUpgradeService =
             new ClaimChunkUpgradeService(claimUpgradeConfig, landClaimsLimitService, getLogger());
@@ -298,13 +299,13 @@ public final class HavenVaultPlugin extends JavaPlugin {
         }
     }
 
-    private LandClaimsLimitService resolveLandClaims() {
-        LandClaimsLimitService svc =
-            getServer().getServicesManager().load(LandClaimsLimitService.class);
-        if (svc == null) {
-            getLogger().info("LandClaims not installed — claim chunk upgrades disabled.");
-        }
-        return svc;
+    private ClaimLimitService resolveLandClaims() {
+        return BukkitLandClaimsLimitService.resolve(
+                getServer().getPluginManager(),
+                getServer().getServicesManager(),
+                getLogger()
+            )
+            .orElse(null);
     }
 
     @SuppressWarnings("deprecation")

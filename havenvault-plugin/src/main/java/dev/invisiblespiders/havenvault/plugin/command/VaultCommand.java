@@ -1,6 +1,5 @@
 package dev.invisiblespiders.havenvault.plugin.command;
 
-import com.nick.landclaims.api.limit.LandClaimsLimitService;
 import dev.invisiblespiders.havenvault.api.model.Capacity;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
@@ -12,6 +11,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimLimitService;
 import dev.invisiblespiders.havenvault.plugin.dialog.ServerBankAdminHistoryDialog;
 import dev.invisiblespiders.havenvault.plugin.dialog.VaultNavDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
@@ -53,7 +53,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
     private final Supplier<ServerBankHistorySettings> serverBankHistorySettings;
     private final Function<String, Optional<UUID>> playerResolver;
     private final Messages messages;
-    private final LandClaimsLimitService landClaimsLimitService; // nullable
+    private final ClaimLimitService landClaimsLimitService; // nullable
 
     public VaultCommand(
         JavaPlugin plugin,
@@ -67,7 +67,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         Supplier<GuiSettings.VaultDialogSettings> vaultDialogSettings,
         Function<String, Optional<UUID>> playerResolver,
         Messages messages,
-        LandClaimsLimitService landClaimsLimitService
+        ClaimLimitService landClaimsLimitService
     ) {
         this(
             plugin,
@@ -132,7 +132,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         Supplier<ServerBankHistorySettings> serverBankHistorySettings,
         Function<String, Optional<UUID>> playerResolver,
         Messages messages,
-        LandClaimsLimitService landClaimsLimitService
+        ClaimLimitService landClaimsLimitService
     ) {
         this.plugin = plugin;
         this.backupManager = backupManager;

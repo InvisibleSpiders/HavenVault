@@ -3,7 +3,6 @@ package dev.invisiblespiders.havenvault.plugin.claim;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.nick.landclaims.api.limit.LandClaimsLimitService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +10,7 @@ class ClaimChunkLimitEffectTest {
 
     @Test
     void delegatesAddChunksToLimitService() {
-        LandClaimsLimitService limitService = mock(LandClaimsLimitService.class);
+        ClaimLimitService limitService = mock(ClaimLimitService.class);
         UUID playerId = UUID.randomUUID();
         ClaimChunkLimitEffect effect = new ClaimChunkLimitEffect(limitService, 5);
 
@@ -23,7 +22,7 @@ class ClaimChunkLimitEffectTest {
 
     @Test
     void rejectsZeroChunks() {
-        LandClaimsLimitService limitService = mock(LandClaimsLimitService.class);
+        ClaimLimitService limitService = mock(ClaimLimitService.class);
         assertThrows(IllegalArgumentException.class,
             () -> new ClaimChunkLimitEffect(limitService, 0));
     }

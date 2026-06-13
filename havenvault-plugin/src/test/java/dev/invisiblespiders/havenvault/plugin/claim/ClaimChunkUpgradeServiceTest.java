@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.nick.landclaims.api.limit.LandClaimsLimitService;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import java.util.List;
 import java.util.UUID;
@@ -15,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 class ClaimChunkUpgradeServiceTest {
 
-    private final LandClaimsLimitService limitService = mock(LandClaimsLimitService.class);
+    private final ClaimLimitService limitService = mock(ClaimLimitService.class);
     private final HavenEconomyService economy = mock(HavenEconomyService.class);
     private final Player player = mock(Player.class);
     private final UUID playerId = UUID.randomUUID();

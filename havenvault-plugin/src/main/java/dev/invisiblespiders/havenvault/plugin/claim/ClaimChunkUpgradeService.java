@@ -1,6 +1,5 @@
 package dev.invisiblespiders.havenvault.plugin.claim;
 
-import com.nick.landclaims.api.limit.LandClaimsLimitService;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -13,11 +12,11 @@ import org.bukkit.inventory.ItemStack;
 public final class ClaimChunkUpgradeService {
 
     private final ClaimUpgradeConfig config;
-    private final LandClaimsLimitService limitService;
+    private final ClaimLimitService limitService;
     private final Logger log;
 
     public ClaimChunkUpgradeService(ClaimUpgradeConfig config,
-                                    LandClaimsLimitService limitService,
+                                    ClaimLimitService limitService,
                                     Logger log) {
         this.config = Objects.requireNonNull(config, "config");
         this.limitService = limitService; // nullable — null means LandClaims absent
