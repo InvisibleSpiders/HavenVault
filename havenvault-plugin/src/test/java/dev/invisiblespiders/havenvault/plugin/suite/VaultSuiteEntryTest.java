@@ -1,6 +1,7 @@
 package dev.invisiblespiders.havenvault.plugin.suite;
 
 import dev.invisiblespiders.haven.api.model.SuiteHealthSeverity;
+import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
@@ -51,7 +52,7 @@ class VaultSuiteEntryTest {
         AtomicReference<ItemBlacklist> blacklistRef = new AtomicReference<>(mock(ItemBlacklist.class));
         AtomicReference<UpgradeRegistry> upgradeRef = new AtomicReference<>(mock(UpgradeRegistry.class));
         VaultSuiteEntry e = new VaultSuiteEntry(
-            mockPlugin(), messagesRef, guiRef, validatorRef, blacklistRef, upgradeRef, null);
+            mockPlugin(), messagesRef, guiRef, validatorRef, blacklistRef, upgradeRef, null, null);
         assertTrue(e.health().stream()
             .anyMatch(r -> r.severity() == SuiteHealthSeverity.FAIL && r.check().equals("gui")));
     }
@@ -79,11 +80,38 @@ class VaultSuiteEntryTest {
             new AtomicReference<>(mock(ArmoryItemValidator.class)),
             new AtomicReference<>(mock(ItemBlacklist.class)),
             new AtomicReference<>(mock(UpgradeRegistry.class)),
-            claimUpgradeService
+            claimUpgradeService,
+            null
         );
 
         assertTrue(entry.reload().succeeded());
         assertEquals("xp", claimUpgradeService.config().currency());
+    }
+
+    @Test
+    void reloadAppliesConfiguredEconomyCurrencyId(@TempDir Path tempDir) throws Exception {
+        Files.writeString(tempDir.resolve("messages.yml"), "");
+        Files.writeString(tempDir.resolve("gui.yml"), "");
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("bank.economy.currency-id", "money");
+        JavaPlugin plugin = mockPlugin();
+        when(plugin.getDataFolder()).thenReturn(tempDir.toFile());
+        when(plugin.getConfig()).thenReturn(config);
+        HavenEconomyService economy = mock(HavenEconomyService.class);
+
+        VaultSuiteEntry entry = new VaultSuiteEntry(
+            plugin,
+            new AtomicReference<>(new YamlConfiguration()),
+            new AtomicReference<>(mock(GuiSettings.class)),
+            new AtomicReference<>(mock(ArmoryItemValidator.class)),
+            new AtomicReference<>(mock(ItemBlacklist.class)),
+            new AtomicReference<>(mock(UpgradeRegistry.class)),
+            null,
+            economy
+        );
+
+        assertTrue(entry.reload().succeeded());
+        verify(economy).setMoneyCurrencyId("money");
     }
 
     private static VaultSuiteEntry entry() {
@@ -92,7 +120,7 @@ class VaultSuiteEntryTest {
         AtomicReference<ArmoryItemValidator> validatorRef = new AtomicReference<>(mock(ArmoryItemValidator.class));
         AtomicReference<ItemBlacklist> blacklistRef = new AtomicReference<>(mock(ItemBlacklist.class));
         AtomicReference<UpgradeRegistry> upgradeRef = new AtomicReference<>(mock(UpgradeRegistry.class));
-        return new VaultSuiteEntry(mockPlugin(), messagesRef, guiRef, validatorRef, blacklistRef, upgradeRef, null);
+        return new VaultSuiteEntry(mockPlugin(), messagesRef, guiRef, validatorRef, blacklistRef, upgradeRef, null, null);
     }
 
     private static JavaPlugin mockPlugin() {

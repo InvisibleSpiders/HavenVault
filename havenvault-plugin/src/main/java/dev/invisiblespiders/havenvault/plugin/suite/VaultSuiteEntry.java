@@ -3,6 +3,7 @@ package dev.invisiblespiders.havenvault.plugin.suite;
 import dev.invisiblespiders.haven.api.model.ReloadResult;
 import dev.invisiblespiders.haven.api.model.SuiteHealthReport;
 import dev.invisiblespiders.haven.api.model.SuiteHealthSeverity;
+import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.haven.api.service.HavenSuiteEntry;
 import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
@@ -26,6 +27,7 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
     private final AtomicReference<ItemBlacklist> blacklistRef;
     private final AtomicReference<UpgradeRegistry> upgradeRegistryRef;
     private final ClaimChunkUpgradeService claimUpgradeService;
+    private final HavenEconomyService economyService;
 
     public VaultSuiteEntry(
         JavaPlugin plugin,
@@ -34,7 +36,8 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
         AtomicReference<ArmoryItemValidator> validatorRef,
         AtomicReference<ItemBlacklist> blacklistRef,
         AtomicReference<UpgradeRegistry> upgradeRegistryRef,
-        ClaimChunkUpgradeService claimUpgradeService
+        ClaimChunkUpgradeService claimUpgradeService,
+        HavenEconomyService economyService
     ) {
         this.plugin = plugin;
         this.messagesRef = messagesRef;
@@ -43,6 +46,7 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
         this.blacklistRef = blacklistRef;
         this.upgradeRegistryRef = upgradeRegistryRef;
         this.claimUpgradeService = claimUpgradeService;
+        this.economyService = economyService;
     }
 
     @Override
@@ -71,6 +75,10 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
             upgradeRegistryRef.set(UpgradeRegistry.from(plugin.getConfig(), plugin.getLogger()));
             if (claimUpgradeService != null) {
                 claimUpgradeService.reload(ClaimUpgradeConfig.from(plugin.getConfig()));
+            }
+            String bankCurrencyId = plugin.getConfig().getString("bank.economy.currency-id", "");
+            if (economyService != null && bankCurrencyId != null && !bankCurrencyId.isBlank()) {
+                economyService.setMoneyCurrencyId(bankCurrencyId);
             }
             return ReloadResult.ok("HavenVault config, messages, GUI, validators reloaded. Bank interest requires restart.");
         } catch (Exception e) {
