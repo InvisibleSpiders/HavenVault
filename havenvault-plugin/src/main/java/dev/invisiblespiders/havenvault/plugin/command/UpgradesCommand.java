@@ -8,6 +8,7 @@ import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
 import dev.invisiblespiders.havenvault.plugin.dialog.UpgradesDialog;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
+import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import java.util.List;
 import java.util.Objects;
@@ -25,7 +26,9 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
     private final HavenEconomyService economy;
     private final MoneyFormatter moneyFormatter;
     private final Supplier<UpgradeRegistry> upgradeRegistry;
+    private final ServerBankService serverBankService;
     private final Supplier<GuiSettings.BankDialogSettings> dialogSettings;
+    private final Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings;
     private final Messages messages;
     private final ClaimChunkUpgradeService claimUpgradeService;
 
@@ -39,12 +42,30 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
         Messages messages,
         ClaimChunkUpgradeService claimUpgradeService
     ) {
+        this(bankService, storageService, economy, moneyFormatter, upgradeRegistry, null,
+            dialogSettings, null, messages, claimUpgradeService);
+    }
+
+    public UpgradesCommand(
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
+        Supplier<UpgradeRegistry> upgradeRegistry,
+        ServerBankService serverBankService,
+        Supplier<GuiSettings.BankDialogSettings> dialogSettings,
+        Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings,
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
+    ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
         this.economy = economy;
         this.moneyFormatter = Objects.requireNonNull(moneyFormatter, "moneyFormatter");
         this.upgradeRegistry = Objects.requireNonNull(upgradeRegistry, "upgradeRegistry");
+        this.serverBankService = serverBankService;
         this.dialogSettings = Objects.requireNonNull(dialogSettings, "dialogSettings");
+        this.serverBankDialogSettings = serverBankDialogSettings;
         this.messages = Objects.requireNonNull(messages, "messages");
         this.claimUpgradeService = claimUpgradeService;
     }
@@ -55,8 +76,13 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
             messages.send(sender, "player.players-only", "&cPlayers only.");
             return true;
         }
+        GuiSettings.ServerBankDialogSettings serverBankSettings =
+            serverBankService != null && serverBankDialogSettings != null
+                ? serverBankDialogSettings.get()
+                : null;
         UpgradesDialog.show(player, bankService, storageService, economy, moneyFormatter,
-            upgradeRegistry.get(), dialogSettings.get(), messages, claimUpgradeService);
+            upgradeRegistry.get(), serverBankService, dialogSettings.get(), serverBankSettings,
+            messages, claimUpgradeService);
         return true;
     }
 
