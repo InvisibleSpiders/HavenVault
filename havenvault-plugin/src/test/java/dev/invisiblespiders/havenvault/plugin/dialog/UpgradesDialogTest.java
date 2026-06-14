@@ -49,6 +49,12 @@ class UpgradesDialogTest {
     }
 
     @Test
+    void upgradeActionLocksWhenEffectValidationFails() {
+        assertThat(UpgradesDialog.actionForUpgrade(false, true, false))
+            .isEqualTo(UpgradesDialog.UpgradeAction.EXPLAIN_LOCKED);
+    }
+
+    @Test
     void claimUpgradeMoneyCostUsesNumericFormatterWithoutEconomyCurrencySuffix() {
         HavenEconomyService economy = mock(HavenEconomyService.class);
         when(economy.format(500.0)).thenReturn("500.00 vault");
@@ -123,6 +129,7 @@ class UpgradesDialogTest {
         UpgradeRegistry registry = mock(UpgradeRegistry.class);
         UpgradeRequirement requirement = mock(UpgradeRequirement.class);
         when(requirement.isMet(player, economy)).thenReturn(true);
+        when(requirement.consume(player, economy)).thenReturn(VaultResult.success());
         UpgradeEffect effect = mock(UpgradeEffect.class);
         when(effect.validate(org.mockito.ArgumentMatchers.eq(PLAYER_ID),
             org.mockito.ArgumentMatchers.any(UpgradeContext.class)))
@@ -148,6 +155,74 @@ class UpgradesDialogTest {
     }
 
     @Test
+    void confirmedPurchaseRefundsRequirementsAndRollsBackAppliedEffectsWhenLaterEffectFails() {
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(PLAYER_ID);
+        HavenEconomyService economy = mock(HavenEconomyService.class);
+        HavenVaultBankService bankService = mock(HavenVaultBankService.class);
+        HavenVaultStorageService storageService = mock(HavenVaultStorageService.class);
+        HavenVaultArmoryService armoryService = mock(HavenVaultArmoryService.class);
+        UpgradeRegistry registry = mock(UpgradeRegistry.class);
+        TrackingRequirement requirement = new TrackingRequirement();
+        TrackingEffect appliedEffect = new TrackingEffect(VaultResult.success());
+        TrackingEffect failingEffect = new TrackingEffect(
+            VaultResult.failure(VaultFailure.STORAGE_ERROR, "effect failed"));
+        UpgradeDefinition upgrade = new UpgradeDefinition(
+            "armory-slot-2",
+            "Armory Slot II",
+            "More gear",
+            List.of(requirement),
+            List.of(appliedEffect, failingEffect)
+        );
+        when(registry.find("armory-slot-2")).thenReturn(upgrade);
+        when(bankService.purchasedUpgrades(PLAYER_ID)).thenReturn(List.of());
+
+        UpgradesDialog.confirmPurchase(
+            player, "armory-slot-2", registry, bankService, storageService, armoryService, economy, messages()
+        );
+
+        assertThat(requirement.consumed).isTrue();
+        assertThat(requirement.refunded).isTrue();
+        assertThat(appliedEffect.applied).isTrue();
+        assertThat(appliedEffect.rolledBack).isTrue();
+        verify(bankService, never()).recordUpgrade(PLAYER_ID, "armory-slot-2");
+    }
+
+    @Test
+    void confirmedPurchaseRefundsRequirementsAndRollsBackAppliedEffectsWhenRecordFails() {
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(PLAYER_ID);
+        HavenEconomyService economy = mock(HavenEconomyService.class);
+        HavenVaultBankService bankService = mock(HavenVaultBankService.class);
+        HavenVaultStorageService storageService = mock(HavenVaultStorageService.class);
+        HavenVaultArmoryService armoryService = mock(HavenVaultArmoryService.class);
+        UpgradeRegistry registry = mock(UpgradeRegistry.class);
+        TrackingRequirement requirement = new TrackingRequirement();
+        TrackingEffect appliedEffect = new TrackingEffect(VaultResult.success());
+        UpgradeDefinition upgrade = new UpgradeDefinition(
+            "armory-slot-2",
+            "Armory Slot II",
+            "More gear",
+            List.of(requirement),
+            List.of(appliedEffect)
+        );
+        when(registry.find("armory-slot-2")).thenReturn(upgrade);
+        when(bankService.purchasedUpgrades(PLAYER_ID)).thenReturn(List.of());
+        when(bankService.recordUpgrade(PLAYER_ID, "armory-slot-2"))
+            .thenReturn(VaultResult.failure(VaultFailure.STORAGE_ERROR, "record failed"));
+
+        UpgradesDialog.confirmPurchase(
+            player, "armory-slot-2", registry, bankService, storageService, armoryService, economy, messages()
+        );
+
+        assertThat(requirement.consumed).isTrue();
+        assertThat(requirement.refunded).isTrue();
+        assertThat(appliedEffect.applied).isTrue();
+        assertThat(appliedEffect.rolledBack).isTrue();
+        verify(bankService).recordUpgrade(PLAYER_ID, "armory-slot-2");
+    }
+
+    @Test
     void confirmedPurchaseConsumesAndRecordsUpgrade() {
         Player player = mock(Player.class);
         when(player.getUniqueId()).thenReturn(PLAYER_ID);
@@ -158,6 +233,7 @@ class UpgradesDialogTest {
         UpgradeRegistry registry = mock(UpgradeRegistry.class);
         UpgradeRequirement requirement = mock(UpgradeRequirement.class);
         when(requirement.isMet(player, economy)).thenReturn(true);
+        when(requirement.consume(player, economy)).thenReturn(VaultResult.success());
         UpgradeEffect effect = mock(UpgradeEffect.class);
         when(effect.validate(org.mockito.ArgumentMatchers.eq(PLAYER_ID),
             org.mockito.ArgumentMatchers.any(UpgradeContext.class))).thenReturn(VaultResult.success());
@@ -212,5 +288,54 @@ class UpgradesDialogTest {
 
     private static Messages messages() {
         return new Messages(YamlConfiguration::new, TextFormatter.noop());
+    }
+
+    private static final class TrackingRequirement implements UpgradeRequirement {
+        private boolean consumed;
+        private boolean refunded;
+
+        @Override
+        public boolean isMet(Player player, HavenEconomyService economy) {
+            return true;
+        }
+
+        @Override
+        public VaultResult<Void> consume(Player player, HavenEconomyService economy) {
+            consumed = true;
+            return VaultResult.success();
+        }
+
+        @Override
+        public VaultResult<Void> refund(Player player, HavenEconomyService economy) {
+            refunded = true;
+            return VaultResult.success();
+        }
+
+        @Override
+        public String describe() {
+            return "tracking";
+        }
+    }
+
+    private static final class TrackingEffect implements UpgradeEffect {
+        private final VaultResult<Void> applyResult;
+        private boolean applied;
+        private boolean rolledBack;
+
+        private TrackingEffect(VaultResult<Void> applyResult) {
+            this.applyResult = applyResult;
+        }
+
+        @Override
+        public VaultResult<Void> apply(UUID playerId, UpgradeContext context) {
+            applied = true;
+            return applyResult;
+        }
+
+        @Override
+        public VaultResult<Void> rollback(UUID playerId, UpgradeContext context) {
+            rolledBack = true;
+            return VaultResult.success();
+        }
     }
 }

@@ -151,8 +151,11 @@ class PluginDescriptorTest {
         assertMessage(messages, "storage.inventory-full");
         assertMessage(messages, "armory.invalid");
         assertMessage(messages, "armory.unsafe");
+        assertMessage(messages, "upgrades.apply-failed");
+        assertMessage(messages, "upgrades.max-armory-slots");
         assertMessage(messages, "admin.backup-created");
         assertMessage(messages, "admin.backup-failed");
+        assertMessage(messages, "admin.bank.upgrade-already-owned");
         assertMessage(messages, "admin.server-bank.adjusted");
         assertMessage(messages, "admin.server-bank.history-empty");
         assertMessage(messages, "admin.server-bank.history-failed");

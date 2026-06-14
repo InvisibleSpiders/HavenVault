@@ -5,9 +5,10 @@ import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.ArmorySlotsEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
-import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeContext;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
@@ -26,6 +27,8 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
@@ -87,12 +90,18 @@ public final class UpgradesDialog {
     ) {
         List<String> purchased = bankService.purchasedUpgrades(player.getUniqueId());
         List<UpgradeDefinition> upgrades = upgradeRegistry.all();
+        UpgradeContext upgradeContext = new UpgradeContext(bankService, storageService, armoryService);
 
         List<ActionButton> buttons = new ArrayList<>();
         for (UpgradeDefinition def : upgrades) {
             boolean owned = purchased.contains(def.id());
-            boolean canAfford = !owned && def.requirements().stream()
+            boolean requirementsMet = !owned && def.requirements().stream()
                 .allMatch(r -> r.isMet(player, economy));
+            Optional<VaultResult<Void>> effectFailure = !owned
+                ? firstEffectFailure(def, player.getUniqueId(), upgradeContext)
+                : Optional.empty();
+            boolean effectsValid = !owned && effectFailure.isEmpty();
+            boolean canAfford = requirementsMet && effectsValid;
 
             Component label;
             if (owned) {
@@ -104,16 +113,16 @@ public final class UpgradesDialog {
             }
 
             String defId = def.id();
-            UpgradeAction action = actionForUpgrade(owned, canAfford);
+            UpgradeAction action = actionForUpgrade(owned, requirementsMet, effectsValid);
             buttons.add(ActionButton.builder(label)
-                .tooltip(buildTooltip(def, owned, canAfford, player, economy, settings))
+                .tooltip(buildTooltip(def, owned, canAfford, effectFailure, player, economy, settings))
                 .action(DialogAction.customClick((view, audience) -> {
                     if (!(audience instanceof Player p)) return;
                     if (action == UpgradeAction.CONFIRM) {
                         showConfirm(p, defId, bankService, storageService, armoryService, economy, moneyFormatter,
                             upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
                     } else if (action == UpgradeAction.EXPLAIN_LOCKED) {
-                        explainLocked(p, def, economy, settings, messages);
+                        explainLocked(p, def, economy, effectFailure, messages);
                         UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
                             upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
                     }
@@ -199,8 +208,12 @@ public final class UpgradesDialog {
     }
 
     static UpgradeAction actionForUpgrade(boolean owned, boolean canAfford) {
+        return actionForUpgrade(owned, canAfford, true);
+    }
+
+    static UpgradeAction actionForUpgrade(boolean owned, boolean requirementsMet, boolean effectsValid) {
         if (owned) return UpgradeAction.DISABLED;
-        return canAfford ? UpgradeAction.CONFIRM : UpgradeAction.EXPLAIN_LOCKED;
+        return requirementsMet && effectsValid ? UpgradeAction.CONFIRM : UpgradeAction.EXPLAIN_LOCKED;
     }
 
     static UpgradeAction actionForClaimUpgrade(
@@ -283,13 +296,17 @@ public final class UpgradesDialog {
         Player player,
         UpgradeDefinition def,
         HavenEconomyService economy,
-        GuiSettings.BankDialogSettings settings,
+        Optional<VaultResult<Void>> effectFailure,
         Messages messages
     ) {
         String missing = String.join(", ", def.requirements().stream()
             .filter(requirement -> !requirement.isMet(player, economy))
             .map(UpgradeRequirement::describe)
             .toList());
+        if (missing.isBlank() && effectFailure.isPresent()) {
+            sendUpgradeFailure(player, messages, effectFailure.get());
+            return;
+        }
         if (missing.isBlank()) missing = def.displayName();
         messages.sendComponent(player, "upgrades.requirement-not-met", "&cRequirement not met: {requirement}",
             Map.of("requirement", missing));
@@ -303,7 +320,7 @@ public final class UpgradesDialog {
     }
 
     private static Component buildTooltip(
-        UpgradeDefinition def, boolean owned, boolean canAfford,
+        UpgradeDefinition def, boolean owned, boolean canAfford, Optional<VaultResult<Void>> effectFailure,
         Player player, HavenEconomyService economy, GuiSettings.BankDialogSettings settings
     ) {
         if (!def.description().isEmpty()) {
@@ -321,6 +338,11 @@ public final class UpgradesDialog {
                         .append(settings.component(player, settings.upgradesMissingRequirementLine,
                             Map.of("requirement", m)));
                 }
+                if (missing.isEmpty() && effectFailure.isPresent()) {
+                    tip = tip.append(Component.newline())
+                        .append(settings.component(player, settings.upgradesMissingRequirementLine,
+                            Map.of("requirement", failureText(effectFailure.get()))));
+                }
                 return tip;
             }
             return desc;
@@ -335,6 +357,10 @@ public final class UpgradesDialog {
             for (String m : missing) {
                 tip = tip.append(settings.component(player, settings.upgradesMissingRequirementLine,
                     Map.of("requirement", m))).append(Component.newline());
+            }
+            if (missing.isEmpty() && effectFailure.isPresent()) {
+                tip = tip.append(settings.component(player, settings.upgradesMissingRequirementLine,
+                    Map.of("requirement", failureText(effectFailure.get())))).append(Component.newline());
             }
             return tip;
         }
@@ -414,26 +440,35 @@ public final class UpgradesDialog {
         }
 
         UpgradeContext context = new UpgradeContext(bankService, storageService, armoryService);
-        for (UpgradeEffect effect : def.effects()) {
-            VaultResult<Void> result = effect.validate(player.getUniqueId(), context);
-            if (!result.succeeded()) {
-                messages.sendComponent(player, "upgrades.record-failed", "&cFailed to record upgrade: {reason}",
-                    Map.of("reason", result.message()));
+        Optional<VaultResult<Void>> validationFailure = firstEffectFailure(def, player.getUniqueId(), context);
+        if (validationFailure.isPresent()) {
+            sendUpgradeFailure(player, messages, validationFailure.get());
+            return;
+        }
+
+        List<UpgradeRequirement> consumedRequirements = new ArrayList<>();
+        for (UpgradeRequirement req : def.requirements()) {
+            VaultResult<Void> consumed = req.consume(player, economy);
+            if (!consumed.succeeded()) {
+                refundRequirements(consumedRequirements, player, economy);
+                messages.sendComponent(player, "upgrades.requirement-not-met",
+                    "&cRequirement not met: {requirement}",
+                    Map.of("requirement", req.describe()));
                 return;
             }
+            consumedRequirements.add(req);
         }
 
-        for (UpgradeRequirement req : def.requirements()) {
-            req.consume(player, economy);
-        }
-
+        List<UpgradeEffect> appliedEffects = new ArrayList<>();
         for (UpgradeEffect effect : def.effects()) {
             VaultResult<Void> result = effect.apply(player.getUniqueId(), context);
             if (!result.succeeded()) {
-                messages.sendComponent(player, "upgrades.record-failed", "&cFailed to record upgrade: {reason}",
-                    Map.of("reason", result.message()));
+                rollbackEffects(appliedEffects, player.getUniqueId(), context);
+                refundRequirements(consumedRequirements, player, economy);
+                sendUpgradeFailure(player, messages, result);
                 return;
             }
+            appliedEffects.add(effect);
         }
 
         VaultResult<?> record = bankService.recordUpgrade(player.getUniqueId(), upgradeId);
@@ -441,8 +476,66 @@ public final class UpgradesDialog {
             messages.sendComponent(player, "upgrades.purchase-success", "&aUpgrade purchased: {upgrade}",
                 Map.of("upgrade", def.displayName()));
         } else {
+            rollbackEffects(appliedEffects, player.getUniqueId(), context);
+            refundRequirements(consumedRequirements, player, economy);
             messages.sendComponent(player, "upgrades.record-failed", "&cFailed to record upgrade: {reason}",
-                Map.of("reason", record.message()));
+                Map.of("reason", failureText(record)));
         }
+    }
+
+    private static Optional<VaultResult<Void>> firstEffectFailure(
+        UpgradeDefinition def,
+        UUID playerId,
+        UpgradeContext context
+    ) {
+        for (UpgradeEffect effect : def.effects()) {
+            VaultResult<Void> result = effect.validate(playerId, context);
+            if (!result.succeeded()) {
+                return Optional.of(result);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static void refundRequirements(
+        List<UpgradeRequirement> requirements,
+        Player player,
+        HavenEconomyService economy
+    ) {
+        for (int i = requirements.size() - 1; i >= 0; i--) {
+            requirements.get(i).refund(player, economy);
+        }
+    }
+
+    private static void rollbackEffects(
+        List<UpgradeEffect> effects,
+        UUID playerId,
+        UpgradeContext context
+    ) {
+        for (int i = effects.size() - 1; i >= 0; i--) {
+            effects.get(i).rollback(playerId, context);
+        }
+    }
+
+    private static void sendUpgradeFailure(Player player, Messages messages, VaultResult<?> result) {
+        Optional<String> maxSlots = ArmorySlotsEffect.maxSlotsFromFailure(result);
+        if (maxSlots.isPresent()) {
+            messages.sendComponent(player, "upgrades.max-armory-slots",
+                "&cYou already have the maximum armory slots ({max}).",
+                Map.of("max", maxSlots.get()));
+            return;
+        }
+        messages.sendComponent(player, "upgrades.apply-failed", "&cUpgrade failed: {reason}",
+            Map.of("reason", failureText(result)));
+    }
+
+    private static String failureText(VaultResult<?> result) {
+        return ArmorySlotsEffect.maxSlotsFromFailure(result)
+            .map(max -> "maximum armory slots (" + max + ")")
+            .orElseGet(() -> {
+                String message = result.message();
+                if (message != null && !message.isBlank()) return message;
+                return result.failure().map(Enum::name).orElse("unknown error");
+            });
     }
 }

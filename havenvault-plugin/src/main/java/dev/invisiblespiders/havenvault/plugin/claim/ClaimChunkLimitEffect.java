@@ -22,4 +22,10 @@ public final class ClaimChunkLimitEffect implements UpgradeEffect {
         limitService.addChunks(playerId, chunks);
         return VaultResult.success();
     }
+
+    @Override
+    public VaultResult<Void> rollback(UUID playerId, UpgradeContext context) {
+        limitService.removeChunks(playerId, chunks);
+        return VaultResult.success();
+    }
 }

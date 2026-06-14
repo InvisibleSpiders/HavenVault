@@ -15,4 +15,9 @@ public final class StorageSlotsEffect implements UpgradeEffect {
     public VaultResult<Void> apply(UUID playerId, UpgradeContext context) {
         return context.storageService().addSlots(playerId, count);
     }
+
+    @Override
+    public VaultResult<Void> rollback(UUID playerId, UpgradeContext context) {
+        return context.storageService().removeSlots(playerId, count, false);
+    }
 }

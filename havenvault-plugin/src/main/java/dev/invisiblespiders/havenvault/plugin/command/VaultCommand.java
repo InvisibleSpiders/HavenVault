@@ -406,6 +406,11 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             messages.send(sender, "admin.player-not-found", "Player not found: {player}", Map.of("player", playerName));
             return;
         }
+        if (bankService.purchasedUpgrades(playerId.get()).contains(upgradeId)) {
+            messages.send(sender, "admin.bank.upgrade-already-owned", "{player} already owns {upgrade}.",
+                Map.of("player", playerName, "upgrade", upgradeId));
+            return;
+        }
         UpgradeContext context = new UpgradeContext(bankService, storageService, armoryService);
         for (UpgradeEffect effect : def.effects()) {
             VaultResult<Void> result = effect.validate(playerId.get(), context);
@@ -415,19 +420,23 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
                 return;
             }
         }
+        List<UpgradeEffect> appliedEffects = new java.util.ArrayList<>();
         for (UpgradeEffect effect : def.effects()) {
             VaultResult<Void> result = effect.apply(playerId.get(), context);
             if (!result.succeeded()) {
+                rollbackEffects(appliedEffects, playerId.get(), context);
                 messages.send(sender, "admin.bank.upgrade-record-failed", "Failed to record upgrade: {reason}",
                     Map.of("reason", failureText(result)));
                 return;
             }
+            appliedEffects.add(effect);
         }
         VaultResult<?> record = bankService.recordUpgrade(playerId.get(), upgradeId);
         if (record.succeeded()) {
             messages.send(sender, "admin.bank.upgrade-granted", "Granted upgrade {upgrade} to {player}.",
                 Map.of("upgrade", upgradeId, "player", playerName));
         } else {
+            rollbackEffects(appliedEffects, playerId.get(), context);
             messages.send(sender, "admin.bank.upgrade-record-failed", "Failed to record upgrade: {reason}",
                 Map.of("reason", failureText(record)));
         }
@@ -994,5 +1003,15 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
 
     private void sendFailed(CommandSender sender, VaultResult<?> result) {
         messages.send(sender, "admin.failed", "Failed: {reason}", Map.of("reason", failureText(result)));
+    }
+
+    private static void rollbackEffects(
+        List<UpgradeEffect> effects,
+        UUID playerId,
+        UpgradeContext context
+    ) {
+        for (int i = effects.size() - 1; i >= 0; i--) {
+            effects.get(i).rollback(playerId, context);
+        }
     }
 }

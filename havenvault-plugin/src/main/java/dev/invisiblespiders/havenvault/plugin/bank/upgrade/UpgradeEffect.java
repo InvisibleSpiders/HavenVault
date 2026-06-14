@@ -9,4 +9,8 @@ public interface UpgradeEffect {
     }
 
     VaultResult<Void> apply(UUID playerId, UpgradeContext context);
+
+    default VaultResult<Void> rollback(UUID playerId, UpgradeContext context) {
+        return VaultResult.success();
+    }
 }

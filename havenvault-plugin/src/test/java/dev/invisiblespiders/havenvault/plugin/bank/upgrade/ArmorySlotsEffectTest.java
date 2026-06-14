@@ -46,8 +46,20 @@ class ArmorySlotsEffectTest {
 
         assertThat(result.succeeded()).isFalse();
         assertThat(result.failure()).contains(VaultFailure.SLOT_FULL);
-        assertThat(result.message()).contains("maximum armory slots");
+        assertThat(ArmorySlotsEffect.maxSlotsFromFailure(result)).contains("3");
         verify(armoryService, never()).addSlots(PLAYER_ID, 1);
+    }
+
+    @Test
+    void rollbackRemovesGrantedArmorySlots() {
+        HavenVaultArmoryService armoryService = mock(HavenVaultArmoryService.class);
+        when(armoryService.removeSlots(PLAYER_ID, 1, false)).thenReturn(VaultResult.success());
+        ArmorySlotsEffect effect = new ArmorySlotsEffect(1, 3);
+
+        VaultResult<Void> result = effect.rollback(PLAYER_ID, context(armoryService));
+
+        assertThat(result.succeeded()).isTrue();
+        verify(armoryService).removeSlots(PLAYER_ID, 1, false);
     }
 
     private static UpgradeContext context(HavenVaultArmoryService armoryService) {

@@ -18,4 +18,11 @@ public final class BankCapIncreaseEffect implements UpgradeEffect {
         if (result.succeeded()) return VaultResult.success();
         return VaultResult.failure(result.failure().orElseThrow(), result.message());
     }
+
+    @Override
+    public VaultResult<Void> rollback(UUID playerId, UpgradeContext context) {
+        VaultResult<?> result = context.bankService().increaseBankCap(playerId, delta.negate());
+        if (result.succeeded()) return VaultResult.success();
+        return VaultResult.failure(result.failure().orElseThrow(), result.message());
+    }
 }

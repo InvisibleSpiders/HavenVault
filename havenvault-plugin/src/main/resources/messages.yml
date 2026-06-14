@@ -85,7 +85,9 @@ upgrades:
   already-owned: "&cYou already own {upgrade}."
   requirement-not-met: "&cRequirement not met: {requirement}"
   purchase-success: "&aUpgrade purchased: {upgrade}"
+  apply-failed: "&cUpgrade failed: {reason}"
   record-failed: "&cFailed to record upgrade: {reason}"
+  max-armory-slots: "&cYou already have the maximum armory slots ({max})."
 
 admin:
   usage: "Usage: /hvault admin <storage|bank|serverbank|armory|backup> ..."
@@ -121,6 +123,7 @@ admin:
     unknown-upgrade: "Unknown upgrade: {upgrade}"
     upgrade-granted: "Granted upgrade {upgrade} to {player}."
     upgrade-record-failed: "Failed to record upgrade: {reason}"
+    upgrade-already-owned: "{player} already owns {upgrade}."
   server-bank:
     no-permission: "You do not have permission to administer the Server Bank."
     usage: "Usage: /vault admin serverbank <balance|add|remove|refund|deposits|transactions> ..."
