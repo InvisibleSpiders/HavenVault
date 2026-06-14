@@ -29,7 +29,8 @@ public final class UpgradeRegistry {
             ConfigurationSection def = section.getConfigurationSection(id);
             if (def == null) continue;
             try {
-                map.put(id, parseDefinition(id, def));
+                int maxArmorySlots = Math.max(1, config.getInt("armory.max-sets", 9));
+                map.put(id, parseDefinition(id, def, maxArmorySlots));
             } catch (Exception e) {
                 log.warning("Skipping invalid upgrade '" + id + "': " + e.getMessage());
             }
@@ -45,11 +46,11 @@ public final class UpgradeRegistry {
         return byId.get(id);
     }
 
-    private static UpgradeDefinition parseDefinition(String id, ConfigurationSection def) {
+    private static UpgradeDefinition parseDefinition(String id, ConfigurationSection def, int maxArmorySlots) {
         String displayName = def.getString("display-name", id);
         String description = def.getString("description", "");
         List<UpgradeRequirement> requirements = parseRequirements(def);
-        List<UpgradeEffect> effects = parseEffects(def);
+        List<UpgradeEffect> effects = parseEffects(def, maxArmorySlots);
         return new UpgradeDefinition(id, displayName, description, requirements, effects);
     }
 
@@ -74,7 +75,7 @@ public final class UpgradeRegistry {
         return List.copyOf(result);
     }
 
-    private static List<UpgradeEffect> parseEffects(ConfigurationSection def) {
+    private static List<UpgradeEffect> parseEffects(ConfigurationSection def, int maxArmorySlots) {
         List<?> list = def.getList("effects");
         if (list == null) return List.of();
         List<UpgradeEffect> result = new ArrayList<>();
@@ -86,6 +87,9 @@ public final class UpgradeRegistry {
                     new BigDecimal(String.valueOf(raw.get("amount"))));
                 case "storage-slots" -> new StorageSlotsEffect(
                     Integer.parseInt(String.valueOf(raw.get("count"))));
+                case "armory-slots" -> new ArmorySlotsEffect(
+                    Integer.parseInt(String.valueOf(raw.get("count"))),
+                    maxArmorySlots);
                 default -> throw new IllegalArgumentException("unknown effect type: " + type);
             });
         }

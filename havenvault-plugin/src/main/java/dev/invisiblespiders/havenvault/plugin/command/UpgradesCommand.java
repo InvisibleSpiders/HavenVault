@@ -1,6 +1,7 @@
 package dev.invisiblespiders.havenvault.plugin.command;
 
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
@@ -23,6 +24,7 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
 
     private final HavenVaultBankService bankService;
     private final HavenVaultStorageService storageService;
+    private final HavenVaultArmoryService armoryService;
     private final HavenEconomyService economy;
     private final MoneyFormatter moneyFormatter;
     private final Supplier<UpgradeRegistry> upgradeRegistry;
@@ -42,13 +44,29 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
         Messages messages,
         ClaimChunkUpgradeService claimUpgradeService
     ) {
-        this(bankService, storageService, economy, moneyFormatter, upgradeRegistry, null,
-            dialogSettings, null, messages, claimUpgradeService);
+        this(bankService, storageService, null, economy, moneyFormatter, upgradeRegistry,
+            null, dialogSettings, null, messages, claimUpgradeService);
     }
 
     public UpgradesCommand(
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
+        HavenVaultArmoryService armoryService,
+        HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
+        Supplier<UpgradeRegistry> upgradeRegistry,
+        Supplier<GuiSettings.BankDialogSettings> dialogSettings,
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
+    ) {
+        this(bankService, storageService, armoryService, economy, moneyFormatter, upgradeRegistry,
+            null, dialogSettings, null, messages, claimUpgradeService);
+    }
+
+    public UpgradesCommand(
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenVaultArmoryService armoryService,
         HavenEconomyService economy,
         MoneyFormatter moneyFormatter,
         Supplier<UpgradeRegistry> upgradeRegistry,
@@ -60,6 +78,7 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
     ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
+        this.armoryService = armoryService;
         this.economy = economy;
         this.moneyFormatter = Objects.requireNonNull(moneyFormatter, "moneyFormatter");
         this.upgradeRegistry = Objects.requireNonNull(upgradeRegistry, "upgradeRegistry");
@@ -81,7 +100,7 @@ public final class UpgradesCommand implements CommandExecutor, TabCompleter {
                 ? serverBankDialogSettings.get()
                 : null;
         UpgradesDialog.show(player, bankService, storageService, economy, moneyFormatter,
-            upgradeRegistry.get(), serverBankService, dialogSettings.get(), serverBankSettings,
+            upgradeRegistry.get(), serverBankService, armoryService, dialogSettings.get(), serverBankSettings,
             messages, claimUpgradeService);
         return true;
     }

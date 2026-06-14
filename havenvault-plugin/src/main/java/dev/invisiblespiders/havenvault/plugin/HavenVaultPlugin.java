@@ -138,7 +138,12 @@ public final class HavenVaultPlugin extends JavaPlugin {
             HavenVaultStorageService.class, storageService, this, ServicePriority.Normal);
         getServer().getServicesManager().register(
             HavenVaultBankService.class, bankService, this, ServicePriority.Normal);
-        ArmoryServiceImpl armoryService = new ArmoryServiceImpl(armoryRepository);
+        int maxArmorySets = Math.max(1, getConfig().getInt("armory.max-sets", 9));
+        int defaultArmorySlots = Math.max(0, Math.min(
+            getConfig().getInt("armory.default-slots", 1),
+            maxArmorySets
+        ));
+        ArmoryServiceImpl armoryService = new ArmoryServiceImpl(armoryRepository, defaultArmorySlots);
         getServer().getServicesManager().register(
             HavenVaultArmoryService.class, armoryService, this, ServicePriority.Normal);
 
@@ -206,6 +211,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         BankCommand bankCommand = new BankCommand(bankService, storageService, economyService, moneyFormatter,
             upgradeRegistryRef::get, serverBankEnabled ? serverBankService : null,
+            armoryService,
             () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog,
             () -> serverBankHistorySettings, messagesService, claimUpgradeService);
         Objects.requireNonNull(getCommand("bank"), "bank command not in plugin.yml")
@@ -231,7 +237,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
             Objects.requireNonNull(getCommand("serverbank")).setTabCompleter(serverBankCommand);
         }
 
-        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService, moneyFormatter,
+        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, armoryService, economyService, moneyFormatter,
             upgradeRegistryRef::get, serverBankEnabled ? serverBankService : null,
             () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog,
             messagesService, claimUpgradeService);

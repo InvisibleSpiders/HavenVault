@@ -397,7 +397,7 @@ public final class ServerBankDialog {
                 messages.sendComponent(player, "server-bank.insufficient-bank", "&cInsufficient Bank Balance.");
             }
         } else {
-            messages.sendComponent(player, "server-bank.deposit-failed", "&cServer-bank deposit failed: {reason}",
+            messages.sendComponent(player, "server-bank.deposit-failed", "&cServer Bank deposit failed: {reason}",
                 Map.of("reason", result.message()));
         }
         ServerBankDialog.show(player, bankService, storageService, economy, serverBankService, moneyFormatter,

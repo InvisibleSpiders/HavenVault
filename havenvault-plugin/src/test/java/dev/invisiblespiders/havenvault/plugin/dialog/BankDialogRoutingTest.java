@@ -3,6 +3,7 @@ package dev.invisiblespiders.havenvault.plugin.dialog;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
@@ -49,10 +50,11 @@ class BankDialogRoutingTest {
     }
 
     @Test
-    void upgradesCommandCanCarryServerBankContextBackToBankDialog() {
+    void upgradesCommandCanCarryServerBankAndArmoryContextBackToBankDialog() {
         assertThatNoException().isThrownBy(() -> UpgradesCommand.class.getConstructor(
             HavenVaultBankService.class,
             HavenVaultStorageService.class,
+            HavenVaultArmoryService.class,
             HavenEconomyService.class,
             MoneyFormatter.class,
             Supplier.class,

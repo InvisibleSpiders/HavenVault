@@ -4,6 +4,7 @@ import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.havenvault.api.model.BankAccountView;
 import dev.invisiblespiders.havenvault.api.model.VaultFailure;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
@@ -30,6 +31,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
 
     private final HavenVaultBankService bankService;
     private final HavenVaultStorageService storageService;
+    private final HavenVaultArmoryService armoryService;
     private final HavenEconomyService economy;
     private final MoneyFormatter moneyFormatter;
     private final Supplier<UpgradeRegistry> upgradeRegistry;
@@ -50,7 +52,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         Messages messages
     ) {
         this(bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, dialogSettings, null, null, messages, null);
+            null, null, dialogSettings, null, null, messages, null);
     }
 
     public BankCommand(
@@ -60,6 +62,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         MoneyFormatter moneyFormatter,
         Supplier<UpgradeRegistry> upgradeRegistry,
         ServerBankService serverBankService,
+        HavenVaultArmoryService armoryService,
         Supplier<GuiSettings.BankDialogSettings> dialogSettings,
         Supplier<GuiSettings.ServerBankDialogSettings> serverBankDialogSettings,
         Supplier<ServerBankHistorySettings> serverBankHistorySettings,
@@ -68,6 +71,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
     ) {
         this.bankService = Objects.requireNonNull(bankService, "bankService");
         this.storageService = Objects.requireNonNull(storageService, "storageService");
+        this.armoryService = armoryService;
         this.economy = economy;
         this.moneyFormatter = Objects.requireNonNull(moneyFormatter, "moneyFormatter");
         this.upgradeRegistry = Objects.requireNonNull(upgradeRegistry, "upgradeRegistry");
@@ -87,7 +91,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 0) {
             BankDialog.show(player, bankService, storageService, economy, moneyFormatter,
-                upgradeRegistry.get(), serverBankService, dialogSettings.get(),
+                upgradeRegistry.get(), serverBankService, armoryService, dialogSettings.get(),
                 serverBankDialogSettings != null ? serverBankDialogSettings.get() : null,
                 serverBankHistorySettings != null ? serverBankHistorySettings.get() : ServerBankHistorySettings.defaults(),
                 messages, claimUpgradeService);

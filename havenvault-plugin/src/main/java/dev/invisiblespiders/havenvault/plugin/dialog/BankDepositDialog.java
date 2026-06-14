@@ -3,6 +3,7 @@ package dev.invisiblespiders.havenvault.plugin.dialog;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.havenvault.api.model.BankAccountView;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
@@ -47,7 +48,7 @@ public final class BankDepositDialog {
         ClaimChunkUpgradeService claimUpgradeService
     ) {
         show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, settings, null, messages, claimUpgradeService);
+            null, null, settings, null, messages, claimUpgradeService);
     }
 
     public static void show(
@@ -63,7 +64,7 @@ public final class BankDepositDialog {
         Messages messages
     ) {
         show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            serverBankService, settings, serverBankSettings, messages, null);
+            serverBankService, null, settings, serverBankSettings, messages, null);
     }
 
     public static void show(
@@ -74,6 +75,7 @@ public final class BankDepositDialog {
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
         ServerBankService serverBankService,
+        HavenVaultArmoryService armoryService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
         Messages messages,
@@ -97,10 +99,10 @@ public final class BankDepositDialog {
             .lifetime(Duration.ofMinutes(10))
             .build();
 
-        ActionButton btn10  = presetBtn(player, "10%", pct(wallet, 10), bankService, storageService, economy, moneyFormatter, upgradeRegistry, serverBankService, settings, serverBankSettings, messages, opts, claimUpgradeService);
-        ActionButton btn25  = presetBtn(player, "25%", pct(wallet, 25), bankService, storageService, economy, moneyFormatter, upgradeRegistry, serverBankService, settings, serverBankSettings, messages, opts, claimUpgradeService);
-        ActionButton btn50  = presetBtn(player, "50%", pct(wallet, 50), bankService, storageService, economy, moneyFormatter, upgradeRegistry, serverBankService, settings, serverBankSettings, messages, opts, claimUpgradeService);
-        ActionButton btnAll = presetBtn(player, settings.presetAllLabel, wallet, bankService, storageService, economy, moneyFormatter, upgradeRegistry, serverBankService, settings, serverBankSettings, messages, opts, claimUpgradeService);
+        ActionButton btn10  = presetBtn(player, "10%", pct(wallet, 10), bankService, storageService, economy, moneyFormatter, upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, opts, claimUpgradeService);
+        ActionButton btn25  = presetBtn(player, "25%", pct(wallet, 25), bankService, storageService, economy, moneyFormatter, upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, opts, claimUpgradeService);
+        ActionButton btn50  = presetBtn(player, "50%", pct(wallet, 50), bankService, storageService, economy, moneyFormatter, upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, opts, claimUpgradeService);
+        ActionButton btnAll = presetBtn(player, settings.presetAllLabel, wallet, bankService, storageService, economy, moneyFormatter, upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, opts, claimUpgradeService);
 
         ActionButton confirmBtn = ActionButton.builder(settings.component(player, settings.confirmLabel, Map.of()).color(NamedTextColor.GREEN))
             .action(DialogAction.customClick((view, audience) -> {
@@ -109,12 +111,12 @@ public final class BankDepositDialog {
                 BigDecimal amount = parseAmount(p, raw, messages);
                 if (amount == null) {
                     BankDepositDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                        upgradeRegistry, serverBankService, settings, serverBankSettings, messages,
+                        upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages,
                         claimUpgradeService);
                     return;
                 }
                 doDeposit(p, amount, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages,
+                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages,
                     claimUpgradeService);
             }, unlimitedOpts))
             .build();
@@ -123,7 +125,7 @@ public final class BankDepositDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages,
+                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages,
                     claimUpgradeService);
             }, opts))
             .build();
@@ -159,6 +161,7 @@ public final class BankDepositDialog {
         HavenVaultBankService bankService, HavenVaultStorageService storageService,
         HavenEconomyService economy, MoneyFormatter moneyFormatter, UpgradeRegistry upgradeRegistry,
         ServerBankService serverBankService,
+        HavenVaultArmoryService armoryService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
         Messages messages,
@@ -171,12 +174,12 @@ public final class BankDepositDialog {
                 if (amount.compareTo(BigDecimal.ZERO) <= 0) {
                     messages.sendComponent(p, "bank.deposit-nothing", "&cNothing to deposit.");
                     BankDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                        upgradeRegistry, serverBankService, settings, serverBankSettings, messages,
+                        upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages,
                         claimUpgradeService);
                     return;
                 }
                 doDeposit(p, amount, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages,
+                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages,
                     claimUpgradeService);
             }, opts))
             .build();
@@ -187,6 +190,7 @@ public final class BankDepositDialog {
         HavenVaultBankService bankService, HavenVaultStorageService storageService,
         HavenEconomyService economy, MoneyFormatter moneyFormatter, UpgradeRegistry upgradeRegistry,
         ServerBankService serverBankService,
+        HavenVaultArmoryService armoryService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
         Messages messages,
@@ -203,7 +207,7 @@ public final class BankDepositDialog {
                 Map.of("reason", result.message()));
         }
         BankDialog.show(player, bankService, storageService, economy, moneyFormatter,
-            upgradeRegistry, serverBankService, settings, serverBankSettings, messages,
+            upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages,
             claimUpgradeService);
     }
 

@@ -3,6 +3,9 @@ package dev.invisiblespiders.havenvault.plugin.claim;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeContext;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +17,11 @@ class ClaimChunkLimitEffectTest {
         UUID playerId = UUID.randomUUID();
         ClaimChunkLimitEffect effect = new ClaimChunkLimitEffect(limitService, 5);
 
-        effect.apply(playerId, null, null);
+        effect.apply(playerId, new UpgradeContext(
+            mock(HavenVaultBankService.class),
+            mock(HavenVaultStorageService.class),
+            null
+        ));
 
         verify(limitService).addChunks(playerId, 5);
         verifyNoMoreInteractions(limitService);

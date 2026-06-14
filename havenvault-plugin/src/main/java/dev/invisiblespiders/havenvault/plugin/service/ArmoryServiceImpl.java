@@ -23,15 +23,23 @@ public final class ArmoryServiceImpl implements HavenVaultArmoryService {
         "Armory persistence is not initialized.";
 
     private final ArmorySlotRepository repository;
+    private final int defaultSlots;
 
     /** Full constructor — used in production. */
     public ArmoryServiceImpl(ArmorySlotRepository repository) {
+        this(repository, 0);
+    }
+
+    public ArmoryServiceImpl(ArmorySlotRepository repository, int defaultSlots) {
         this.repository = Objects.requireNonNull(repository, "repository");
+        if (defaultSlots < 0) throw new IllegalArgumentException("defaultSlots must be non-negative");
+        this.defaultSlots = defaultSlots;
     }
 
     /** No-op stub constructor — used when persistence is not available. */
     public ArmoryServiceImpl() {
         this.repository = null;
+        this.defaultSlots = 0;
     }
 
     @Override
@@ -39,7 +47,12 @@ public final class ArmoryServiceImpl implements HavenVaultArmoryService {
         Objects.requireNonNull(playerId, "playerId");
         if (repository == null) return List.of();
         try {
-            return repository.findSlots(playerId).stream()
+            List<ArmorySlotRecord> slots = repository.findSlots(playerId);
+            if (slots.isEmpty() && defaultSlots > 0) {
+                repository.setSlotCount(playerId, defaultSlots);
+                slots = repository.findSlots(playerId);
+            }
+            return slots.stream()
                 .map(ArmoryServiceImpl::toView)
                 .toList();
         } catch (SQLException e) {

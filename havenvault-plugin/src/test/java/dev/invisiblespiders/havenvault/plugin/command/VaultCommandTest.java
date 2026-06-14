@@ -2,12 +2,18 @@ package dev.invisiblespiders.havenvault.plugin.command;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.invisiblespiders.havenvault.api.model.VaultFailure;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimLimitService;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankBalanceRecord;
 import dev.invisiblespiders.havenvault.plugin.persistence.serverbank.ServerBankRefundRecord;
@@ -146,6 +152,70 @@ class VaultCommandTest {
             new String[] {"admin", "serverbank", "deposits"});
 
         verify(sender).sendMessage("Nothing here");
+    }
+
+    @Test
+    void adminBankUpgradeDoesNotApplyAlreadyOwnedUpgrade() {
+        HavenVaultBankService bankService = mock(HavenVaultBankService.class);
+        HavenVaultStorageService storageService = mock(HavenVaultStorageService.class);
+        UpgradeRegistry registry = mock(UpgradeRegistry.class);
+        CommandSender sender = mock(CommandSender.class);
+        when(sender.hasPermission("havenvault.admin.bank")).thenReturn(true);
+        when(sender.getName()).thenReturn("Admin");
+        YamlConfiguration messagesConfig = new YamlConfiguration();
+        messagesConfig.set("admin.bank.upgrade-already-owned", "{player} already owns {upgrade}");
+        VaultCommand command = new VaultCommand(
+            null,
+            null,
+            storageService,
+            bankService,
+            null,
+            null,
+            MoneyFormatter.from(new YamlConfiguration(), null),
+            () -> registry,
+            () -> null,
+            name -> Optional.of(PLAYER_ID),
+            new Messages(() -> messagesConfig, TextFormatter.noop())
+        );
+        UpgradeDefinition upgrade = new UpgradeDefinition(
+            "armory-slot-2", "Armory Slot II", "More gear", List.of(), List.of());
+        when(registry.find("armory-slot-2")).thenReturn(upgrade);
+        when(bankService.purchasedUpgrades(PLAYER_ID)).thenReturn(List.of("armory-slot-2"));
+
+        command.onCommand(sender, mock(Command.class), "hvault",
+            new String[] {"admin", "bank", "upgrade", "SpiderFriend", "armory-slot-2"});
+
+        verify(bankService, never()).recordUpgrade(PLAYER_ID, "armory-slot-2");
+        verify(sender).sendMessage("SpiderFriend already owns armory-slot-2");
+    }
+
+    @Test
+    void adminClaimLimitUsesConfigurableMessages() {
+        ClaimLimitService claimLimitService = mock(ClaimLimitService.class);
+        CommandSender sender = mock(CommandSender.class);
+        when(sender.hasPermission("havenvault.admin.claim")).thenReturn(true);
+        YamlConfiguration messagesConfig = new YamlConfiguration();
+        messagesConfig.set("admin.claim.limit-set", "claim-set {player} {amount}");
+        VaultCommand command = new VaultCommand(
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            MoneyFormatter.from(new YamlConfiguration(), null),
+            () -> null,
+            () -> null,
+            name -> Optional.of(PLAYER_ID),
+            new Messages(() -> messagesConfig, TextFormatter.noop()),
+            claimLimitService
+        );
+
+        command.onCommand(sender, mock(Command.class), "hvault",
+            new String[] {"admin", "claim", "limit", "set", "SpiderFriend", "12"});
+
+        verify(claimLimitService).setLimit(PLAYER_ID, 12);
+        verify(sender).sendMessage("claim-set SpiderFriend 12");
     }
 
     private static VaultCommand command(ServerBankService serverBankService, YamlConfiguration messagesConfig) {

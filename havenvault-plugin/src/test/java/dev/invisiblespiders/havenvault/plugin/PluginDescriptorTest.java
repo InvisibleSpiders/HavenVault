@@ -123,6 +123,10 @@ class PluginDescriptorTest {
         assertThat(config.getString("date.timezone")).isEqualTo("system");
 
         assertThat(config.getConfigurationSection("armory")).isNotNull();
+        assertThat(config.getInt("armory.default-slots")).isEqualTo(1);
+        assertThat(config.getInt("armory.max-sets")).isGreaterThan(1);
+        assertThat(config.getMapList("upgrades.armory-slot-2.effects"))
+            .anySatisfy(effect -> assertThat(effect.get("type")).isEqualTo("armory-slots"));
         assertThat(config.getBoolean("backups.enabled")).isTrue();
         assertThat(config.getInt("backups.retain-days")).isPositive();
         assertThat(config.getStringList("backups.systems"))
@@ -147,8 +151,20 @@ class PluginDescriptorTest {
         assertMessage(messages, "storage.inventory-full");
         assertMessage(messages, "armory.invalid");
         assertMessage(messages, "armory.unsafe");
+        assertMessage(messages, "upgrades.apply-failed");
+        assertMessage(messages, "upgrades.max-armory-slots");
+        assertMessage(messages, "upgrades.claim-purchase-success");
+        assertMessage(messages, "upgrades.claim-purchase-failed");
         assertMessage(messages, "admin.backup-created");
         assertMessage(messages, "admin.backup-failed");
+        assertMessage(messages, "admin.bank.upgrade-already-owned");
+        assertMessage(messages, "admin.claim.no-permission");
+        assertMessage(messages, "admin.claim.unavailable");
+        assertMessage(messages, "admin.claim.usage");
+        assertMessage(messages, "admin.claim.amount-at-least-one");
+        assertMessage(messages, "admin.claim.limit-set");
+        assertMessage(messages, "admin.claim.limit-added");
+        assertMessage(messages, "admin.claim.limit-removed");
         assertMessage(messages, "admin.server-bank.adjusted");
         assertMessage(messages, "admin.server-bank.history-empty");
         assertMessage(messages, "admin.server-bank.history-failed");
@@ -164,9 +180,15 @@ class PluginDescriptorTest {
 
         assertThat(messages.getString("bank.balance")).contains("Bank Balance");
         assertThat(messages.getString("server-bank.balance")).contains("Server Bank");
+        assertThat(messages.getString("server-bank.invalid-amount")).contains("Server Bank");
+        assertThat(messages.getString("server-bank.deposit-failed")).contains("Server Bank");
+        assertThat(messages.getString("server-bank.history-unavailable")).contains("Server Bank");
         assertThat(messages.getString("server-bank.bank-transfer-success")).contains("Your Bank", "Server Bank");
         assertThat(gui.getString("gui.dialogs.server-bank.bank-balance-line")).contains("Your Bank");
         assertThat(gui.getString("gui.dialogs.server-bank.server-balance-line")).contains("Server Bank");
+        assertThat(gui.getString("gui.dialogs.server-bank.max-milestone-line")).contains("Server Bank");
+        assertThat(gui.getString("gui.dialogs.server-bank.source-toggle-label")).contains("Your Bank");
+        assertThat(gui.getString("gui.dialogs.bank.upgrades-legend")).contains("can't afford");
         assertThat(gui.getString("gui.dialogs.server-bank.history-label")).isEqualTo("History");
         assertThat(gui.getString("gui.dialogs.server-bank.contributions-title")).isEqualTo("Server Bank History");
     }

@@ -1,10 +1,16 @@
 package dev.invisiblespiders.havenvault.plugin.bank.upgrade;
 
-import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
-import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import java.util.UUID;
 
-@FunctionalInterface
 public interface UpgradeEffect {
-    void apply(UUID playerId, HavenVaultBankService bankService, HavenVaultStorageService storageService);
+    default VaultResult<Void> validate(UUID playerId, UpgradeContext context) {
+        return VaultResult.success();
+    }
+
+    VaultResult<Void> apply(UUID playerId, UpgradeContext context);
+
+    default VaultResult<Void> rollback(UUID playerId, UpgradeContext context) {
+        return VaultResult.success();
+    }
 }
