@@ -108,18 +108,30 @@ public final class UpgradesDialog {
 
             for (ClaimUpgradeConfig.BulkOption opt : claimCfg.bulkOptions()) {
                 double cost = claimUpgradeService.computeCostForPlayer(currentLimit, opt.chunks(), opt.discount());
-                String costLabel = formatClaimCost(claimCfg, economy, cost, opt.chunks());
+                String costLabel = formatClaimCost(claimCfg, moneyFormatter, cost, opt.chunks());
                 String plural = opt.chunks() == 1 ? "Chunk" : "Chunks";
-                Component label = Component.text(
-                    "+" + opt.chunks() + " " + plural + " — " + costLabel
-                ).color(NamedTextColor.AQUA);
+                String name = "+" + opt.chunks() + " " + plural + " - " + costLabel;
+                UpgradeAction action = actionForClaimUpgrade(
+                    player, economy, claimUpgradeService, opt.chunks(), opt.discount());
+                Component label = action == UpgradeAction.CONFIRM
+                    ? settings.component(player, settings.upgradesAvailableLabel, Map.of("name", name))
+                    : settings.component(player, settings.upgradesLockedLabel, Map.of("name", name));
 
-                Component tooltip = buildClaimTooltip(claimCfg, economy, currentLimit, opt.chunks(), opt.discount());
+                Component tooltip = buildClaimTooltip(
+                    claimCfg, moneyFormatter, currentLimit, opt.chunks(), opt.discount());
 
                 buttons.add(ActionButton.builder(label)
                     .tooltip(tooltip)
                     .action(DialogAction.customClick((view, audience) -> {
                         if (!(audience instanceof Player p)) return;
+                        if (action == UpgradeAction.EXPLAIN_LOCKED) {
+                            messages.sendComponent(p, "upgrades.requirement-not-met",
+                                "&cRequirement not met: {requirement}",
+                                Map.of("requirement", costLabel));
+                            UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
+                                upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                            return;
+                        }
                         PurchaseResult result = claimUpgradeService.purchase(
                             p, economy, opt.chunks(), opt.discount());
                         if (result.success()) {
@@ -168,6 +180,18 @@ public final class UpgradesDialog {
     static UpgradeAction actionForUpgrade(boolean owned, boolean canAfford) {
         if (owned) return UpgradeAction.DISABLED;
         return canAfford ? UpgradeAction.CONFIRM : UpgradeAction.EXPLAIN_LOCKED;
+    }
+
+    static UpgradeAction actionForClaimUpgrade(
+        Player player,
+        HavenEconomyService economy,
+        ClaimChunkUpgradeService claimUpgradeService,
+        int chunks,
+        double discount
+    ) {
+        return claimUpgradeService.canAfford(player, economy, chunks, discount)
+            ? UpgradeAction.CONFIRM
+            : UpgradeAction.EXPLAIN_LOCKED;
     }
 
     private static void showConfirm(
@@ -300,12 +324,10 @@ public final class UpgradesDialog {
         return costs;
     }
 
-    private static String formatClaimCost(ClaimUpgradeConfig cfg, HavenEconomyService economy,
+    static String formatClaimCost(ClaimUpgradeConfig cfg, MoneyFormatter moneyFormatter,
                                           double cost, int chunks) {
         return switch (cfg.currency()) {
-            case "money" -> economy != null
-                ? economy.format(cost)
-                : String.format("$%.2f", cost);
+            case "money" -> moneyFormatter.format(cost);
             case "xp" -> (int) Math.ceil(cost) + " XP Levels";
             case "item" -> (cfg.itemAmount() * chunks) + "x "
                 + cfg.itemMaterial().name().toLowerCase().replace('_', ' ');
@@ -313,19 +335,18 @@ public final class UpgradesDialog {
         };
     }
 
-    private static Component buildClaimTooltip(ClaimUpgradeConfig cfg, HavenEconomyService economy,
+    private static Component buildClaimTooltip(ClaimUpgradeConfig cfg, MoneyFormatter moneyFormatter,
                                                int currentLimit, int chunks, double discount) {
         StringBuilder sb = new StringBuilder();
         sb.append("Current limit: ").append(currentLimit)
-          .append(" → New limit: ").append(currentLimit + chunks);
+          .append(" -> New limit: ").append(currentLimit + chunks);
         if (discount > 0) {
             sb.append(String.format(" (%.0f%% discount)", discount * 100));
         }
         double total = ClaimChunkUpgradeService.computeCost(
             cfg.baseCost(), cfg.costMultiplier(), currentLimit, cfg.defaultLimit(), chunks, discount);
         if ("money".equals(cfg.currency())) {
-            sb.append("\nTotal: ").append(economy != null
-                ? economy.format(total) : String.format("$%.2f", total));
+            sb.append("\nTotal: ").append(moneyFormatter.format(total));
         }
         return Component.text(sb.toString());
     }

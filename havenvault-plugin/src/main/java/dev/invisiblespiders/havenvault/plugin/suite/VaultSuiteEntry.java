@@ -3,9 +3,12 @@ package dev.invisiblespiders.havenvault.plugin.suite;
 import dev.invisiblespiders.haven.api.model.ReloadResult;
 import dev.invisiblespiders.haven.api.model.SuiteHealthReport;
 import dev.invisiblespiders.haven.api.model.SuiteHealthSeverity;
+import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.haven.api.service.HavenSuiteEntry;
 import dev.invisiblespiders.havenvault.plugin.armory.ArmoryItemValidator;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
+import dev.invisiblespiders.havenvault.plugin.claim.ClaimUpgradeConfig;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -23,6 +26,8 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
     private final AtomicReference<ArmoryItemValidator> validatorRef;
     private final AtomicReference<ItemBlacklist> blacklistRef;
     private final AtomicReference<UpgradeRegistry> upgradeRegistryRef;
+    private final ClaimChunkUpgradeService claimUpgradeService;
+    private final HavenEconomyService economyService;
 
     public VaultSuiteEntry(
         JavaPlugin plugin,
@@ -30,7 +35,9 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
         AtomicReference<GuiSettings> guiRef,
         AtomicReference<ArmoryItemValidator> validatorRef,
         AtomicReference<ItemBlacklist> blacklistRef,
-        AtomicReference<UpgradeRegistry> upgradeRegistryRef
+        AtomicReference<UpgradeRegistry> upgradeRegistryRef,
+        ClaimChunkUpgradeService claimUpgradeService,
+        HavenEconomyService economyService
     ) {
         this.plugin = plugin;
         this.messagesRef = messagesRef;
@@ -38,6 +45,8 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
         this.validatorRef = validatorRef;
         this.blacklistRef = blacklistRef;
         this.upgradeRegistryRef = upgradeRegistryRef;
+        this.claimUpgradeService = claimUpgradeService;
+        this.economyService = economyService;
     }
 
     @Override
@@ -64,6 +73,13 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
             validatorRef.set(ArmoryItemValidator.from(plugin.getConfig()));
             blacklistRef.set(new ItemBlacklist(plugin.getConfig(), plugin.getLogger()));
             upgradeRegistryRef.set(UpgradeRegistry.from(plugin.getConfig(), plugin.getLogger()));
+            if (claimUpgradeService != null) {
+                claimUpgradeService.reload(ClaimUpgradeConfig.from(plugin.getConfig()));
+            }
+            String bankCurrencyId = plugin.getConfig().getString("bank.economy.currency-id", "");
+            if (economyService != null && bankCurrencyId != null && !bankCurrencyId.isBlank()) {
+                economyService.setMoneyCurrencyId(bankCurrencyId);
+            }
             return ReloadResult.ok("HavenVault config, messages, GUI, validators reloaded. Bank interest requires restart.");
         } catch (Exception e) {
             return ReloadResult.fail("HavenVault reload failed: " + e.getMessage());
