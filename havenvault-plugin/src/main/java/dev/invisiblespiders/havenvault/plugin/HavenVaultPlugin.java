@@ -232,7 +232,9 @@ public final class HavenVaultPlugin extends JavaPlugin {
         }
 
         UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, economyService, moneyFormatter,
-            upgradeRegistryRef::get, () -> guiRef.get().bankDialog, messagesService, claimUpgradeService);
+            upgradeRegistryRef::get, serverBankEnabled ? serverBankService : null,
+            () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog,
+            messagesService, claimUpgradeService);
         Objects.requireNonNull(getCommand("upgrades"), "upgrades command not in plugin.yml")
             .setExecutor(upgradesCommand);
         Objects.requireNonNull(getCommand("upgrades")).setTabCompleter(upgradesCommand);
