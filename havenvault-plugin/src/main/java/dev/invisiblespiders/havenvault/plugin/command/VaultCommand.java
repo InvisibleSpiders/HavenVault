@@ -520,7 +520,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             messages.send(
                 sender,
                 "admin.server-bank.refund-failed",
-                "Server-bank refund failed: {reason}",
+                "Server Bank refund failed: {reason}",
                 Map.of("reason", failureText(result))
             );
             return;
@@ -565,7 +565,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             messages.send(
                 sender,
                 "admin.server-bank.history-failed",
-                "Server-bank history failed: {reason}",
+                "Server Bank history failed: {reason}",
                 Map.of("reason", failureText(result))
             );
             return;
@@ -573,7 +573,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
 
         List<ServerBankHistoryEntry> rows = result.value().orElse(List.of());
         if (rows.isEmpty()) {
-            messages.send(sender, "admin.server-bank.history-empty", "No server-bank history entries found.");
+            messages.send(sender, "admin.server-bank.history-empty", "No Server Bank history entries found.");
             return;
         }
         for (ServerBankHistoryEntry row : rows) {
@@ -871,15 +871,17 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
 
     private void handleAdminClaim(CommandSender sender, String[] args) {
         if (!sender.hasPermission("havenvault.admin.claim")) {
-            sender.sendMessage("You do not have permission to administer claim limits.");
+            messages.send(sender, "admin.claim.no-permission",
+                "You do not have permission to administer claim limits.");
             return;
         }
         if (landClaimsLimitService == null) {
-            sender.sendMessage("LandClaims is not installed.");
+            messages.send(sender, "admin.claim.unavailable", "LandClaims is not installed.");
             return;
         }
         if (args.length < 3 || !args[2].equalsIgnoreCase("limit")) {
-            sender.sendMessage("Usage: /hvault admin claim limit <set|add|remove> <player|uuid> <amount>");
+            messages.send(sender, "admin.claim.usage",
+                "Usage: /hvault admin claim limit <set|add|remove> <player|uuid> <amount>");
             return;
         }
         handleAdminClaimLimit(sender, args);
@@ -887,7 +889,8 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
 
     private void handleAdminClaimLimit(CommandSender sender, String[] args) {
         if (args.length < 6) {
-            sender.sendMessage("Usage: /hvault admin claim limit <set|add|remove> <player|uuid> <amount>");
+            messages.send(sender, "admin.claim.usage",
+                "Usage: /hvault admin claim limit <set|add|remove> <player|uuid> <amount>");
             return;
         }
         String subcommand = args[3].toLowerCase();
@@ -896,36 +899,41 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         try {
             amount = Integer.parseInt(args[5]);
         } catch (NumberFormatException e) {
-            sender.sendMessage("Amount must be a positive integer.");
+            messages.send(sender, "admin.amount-positive-integer", "Amount must be a positive integer.");
             return;
         }
         if (amount < 1) {
-            sender.sendMessage("Amount must be at least 1.");
+            messages.send(sender, "admin.claim.amount-at-least-one", "Amount must be at least 1.");
             return;
         }
         Optional<UUID> playerId = resolveId(target);
         if (playerId.isEmpty()) {
-            sender.sendMessage("Player not found: " + target);
+            messages.send(sender, "admin.player-not-found", "Player not found: {player}",
+                Map.of("player", target));
             return;
         }
         switch (subcommand) {
             case "set" -> {
                 landClaimsLimitService.setLimit(playerId.get(), amount);
-                sender.sendMessage("Set " + target + " claim chunk limit to " + amount + ".");
+                messages.send(sender, "admin.claim.limit-set",
+                    "Set {player} claim chunk limit to {amount}.",
+                    Map.of("player", target, "amount", String.valueOf(amount)));
             }
             case "add" -> {
                 landClaimsLimitService.addChunks(playerId.get(), amount);
                 int newLimit = landClaimsLimitService.getLimit(playerId.get());
-                sender.sendMessage("Added " + amount + " chunk(s) to " + target
-                    + ". New limit: " + newLimit + ".");
+                messages.send(sender, "admin.claim.limit-added",
+                    "Added {amount} claim chunk(s) to {player}. New limit: {limit}.",
+                    Map.of("player", target, "amount", String.valueOf(amount), "limit", String.valueOf(newLimit)));
             }
             case "remove" -> {
                 landClaimsLimitService.removeChunks(playerId.get(), amount);
                 int newLimit = landClaimsLimitService.getLimit(playerId.get());
-                sender.sendMessage("Removed " + amount + " chunk(s) from " + target
-                    + ". New limit: " + newLimit + ".");
+                messages.send(sender, "admin.claim.limit-removed",
+                    "Removed {amount} claim chunk(s) from {player}. New limit: {limit}.",
+                    Map.of("player", target, "amount", String.valueOf(amount), "limit", String.valueOf(newLimit)));
             }
-            default -> sender.sendMessage(
+            default -> messages.send(sender, "admin.claim.usage",
                 "Usage: /hvault admin claim limit <set|add|remove> <player|uuid> <amount>");
         }
     }

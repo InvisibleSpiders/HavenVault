@@ -102,7 +102,7 @@ server-bank:
     interest-party:
       enabled: true
       display-name: "Interest Party"
-      summary: "Temporarily boosts server-bank interest."
+      summary: "Temporarily boosts Server Bank interest."
       cost:
         type: fixed
         amount: "25000.00"

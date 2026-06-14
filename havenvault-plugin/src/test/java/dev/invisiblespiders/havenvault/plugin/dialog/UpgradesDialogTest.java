@@ -22,12 +22,14 @@ import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimLimitService;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimUpgradeConfig;
+import dev.invisiblespiders.havenvault.plugin.claim.PurchaseResult;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import dev.invisiblespiders.havenvault.plugin.text.TextFormatter;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -84,6 +86,21 @@ class UpgradesDialogTest {
 
         assertThat(UpgradesDialog.actionForClaimUpgrade(player, economy, service, 1, 0.0))
             .isEqualTo(UpgradesDialog.UpgradeAction.EXPLAIN_LOCKED);
+    }
+
+    @Test
+    void claimUpgradePurchaseResultUsesConfigurableMessages() {
+        Player player = mock(Player.class);
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("upgrades.claim-purchase-success", "Bought {chunks}; now {limit}; cost {cost}");
+        config.set("upgrades.claim-purchase-failed", "No chunks: {reason}");
+        Messages messages = new Messages(() -> config, TextFormatter.noop());
+
+        UpgradesDialog.sendClaimPurchaseResult(player, messages, 5, PurchaseResult.success(15, 500.0));
+        UpgradesDialog.sendClaimPurchaseResult(player, messages, 5, PurchaseResult.failure("too pricey"));
+
+        verify(player).sendMessage(Component.text("Bought 5; now 15; cost 500.00"));
+        verify(player).sendMessage(Component.text("No chunks: too pricey"));
     }
 
     @Test

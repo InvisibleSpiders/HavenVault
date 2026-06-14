@@ -99,7 +99,7 @@ public final class ServerBankAdminHistoryDialog {
     ) {
         if (!result.succeeded()) {
             messages.sendComponent(player, "admin.server-bank.history-failed",
-                "Server-bank history failed: {reason}", Map.of("reason", result.message()));
+                "Server Bank history failed: {reason}", Map.of("reason", result.message()));
             return;
         }
 
@@ -222,7 +222,7 @@ public final class ServerBankAdminHistoryDialog {
     ) {
         if (!result.succeeded()) {
             messages.sendComponent(player, "admin.server-bank.refund-failed",
-                "Server-bank refund failed: {reason}", Map.of("reason", result.message()));
+                "Server Bank refund failed: {reason}", Map.of("reason", result.message()));
             return;
         }
         ServerBankRefundResult refund = result.value().orElseThrow();

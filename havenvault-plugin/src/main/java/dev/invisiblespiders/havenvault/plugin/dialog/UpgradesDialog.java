@@ -163,13 +163,7 @@ public final class UpgradesDialog {
                         }
                         PurchaseResult result = claimUpgradeService.purchase(
                             p, economy, opt.chunks(), opt.discount());
-                        if (result.success()) {
-                            p.sendMessage(Component.text(
-                                "+" + opt.chunks() + " chunk(s) purchased. New limit: "
-                                + result.newLimit() + ".", NamedTextColor.GREEN));
-                        } else {
-                            p.sendMessage(Component.text(result.message(), NamedTextColor.RED));
-                        }
+                        sendClaimPurchaseResult(p, messages, opt.chunks(), result);
                         UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
                             upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
                     }, BankDialog.oneTimeOpts()))
@@ -226,6 +220,27 @@ public final class UpgradesDialog {
         return claimUpgradeService.canAfford(player, economy, chunks, discount)
             ? UpgradeAction.CONFIRM
             : UpgradeAction.EXPLAIN_LOCKED;
+    }
+
+    static void sendClaimPurchaseResult(
+        Player player,
+        Messages messages,
+        int chunks,
+        PurchaseResult result
+    ) {
+        if (result.success()) {
+            messages.sendComponent(player, "upgrades.claim-purchase-success",
+                "&aPurchased &f{chunks}&a claim chunk(s). New limit: &f{limit}&a.",
+                Map.of(
+                    "chunks", String.valueOf(chunks),
+                    "limit", String.valueOf(result.newLimit()),
+                    "cost", String.format(java.util.Locale.ROOT, "%.2f", result.cost())
+                ));
+            return;
+        }
+        messages.sendComponent(player, "upgrades.claim-purchase-failed",
+            "&cClaim upgrade failed: {reason}",
+            Map.of("reason", result.message() == null ? "unknown error" : result.message()));
     }
 
     private static void showConfirm(

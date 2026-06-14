@@ -136,7 +136,7 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
         }
         Optional<BigDecimal> amount = parsePositiveAmount(args[1]);
         if (amount.isEmpty()) {
-            messages.send(player, "server-bank.invalid-amount", "&cInvalid server-bank amount: {amount}",
+            messages.send(player, "server-bank.invalid-amount", "&cInvalid Server Bank amount: {amount}",
                 Map.of("amount", args[1]));
             return;
         }
@@ -162,7 +162,7 @@ public final class ServerBankCommand implements CommandExecutor, TabCompleter {
         } else if (result.failure().filter(failure -> failure == VaultFailure.INSUFFICIENT_FUNDS).isPresent()) {
             messages.send(player, "server-bank.insufficient-wallet", "&cInsufficient wallet balance.");
         } else {
-            messages.send(player, "server-bank.deposit-failed", "&cServer-bank deposit failed: {reason}",
+            messages.send(player, "server-bank.deposit-failed", "&cServer Bank deposit failed: {reason}",
                 Map.of("reason", result.message()));
         }
     }
