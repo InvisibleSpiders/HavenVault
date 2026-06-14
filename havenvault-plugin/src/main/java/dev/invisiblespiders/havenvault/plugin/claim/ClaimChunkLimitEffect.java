@@ -1,7 +1,7 @@
 package dev.invisiblespiders.havenvault.plugin.claim;
 
-import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
-import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeContext;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import java.util.Objects;
 import java.util.UUID;
@@ -18,8 +18,8 @@ public final class ClaimChunkLimitEffect implements UpgradeEffect {
     }
 
     @Override
-    public void apply(UUID playerId, HavenVaultBankService bankService,
-                      HavenVaultStorageService storageService) {
+    public VaultResult<Void> apply(UUID playerId, UpgradeContext context) {
         limitService.addChunks(playerId, chunks);
+        return VaultResult.success();
     }
 }

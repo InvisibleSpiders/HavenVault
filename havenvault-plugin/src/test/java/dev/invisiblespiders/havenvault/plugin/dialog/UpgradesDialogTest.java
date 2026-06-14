@@ -8,11 +8,14 @@ import static org.mockito.Mockito.when;
 
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.havenvault.api.model.BankAccountView;
+import dev.invisiblespiders.havenvault.api.model.VaultFailure;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeContext;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
@@ -84,6 +87,7 @@ class UpgradesDialogTest {
         HavenEconomyService economy = mock(HavenEconomyService.class);
         HavenVaultBankService bankService = mock(HavenVaultBankService.class);
         HavenVaultStorageService storageService = mock(HavenVaultStorageService.class);
+        HavenVaultArmoryService armoryService = mock(HavenVaultArmoryService.class);
         UpgradeRegistry registry = mock(UpgradeRegistry.class);
         UpgradeRequirement requirement = mock(UpgradeRequirement.class);
         when(requirement.isMet(player, economy)).thenReturn(false);
@@ -99,12 +103,48 @@ class UpgradesDialogTest {
         when(bankService.purchasedUpgrades(PLAYER_ID)).thenReturn(List.of());
 
         UpgradesDialog.confirmPurchase(
-            player, "bank-cap-1", registry, bankService, storageService, economy, messages()
+            player, "bank-cap-1", registry, bankService, storageService, armoryService, economy, messages()
         );
 
         verify(requirement, never()).consume(player, economy);
-        verify(effect, never()).apply(PLAYER_ID, bankService, storageService);
+        verify(effect, never()).apply(org.mockito.ArgumentMatchers.eq(PLAYER_ID),
+            org.mockito.ArgumentMatchers.any(UpgradeContext.class));
         verify(bankService, never()).recordUpgrade(PLAYER_ID, "bank-cap-1");
+    }
+
+    @Test
+    void confirmedPurchaseDoesNotConsumeWhenEffectValidationFails() {
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(PLAYER_ID);
+        HavenEconomyService economy = mock(HavenEconomyService.class);
+        HavenVaultBankService bankService = mock(HavenVaultBankService.class);
+        HavenVaultStorageService storageService = mock(HavenVaultStorageService.class);
+        HavenVaultArmoryService armoryService = mock(HavenVaultArmoryService.class);
+        UpgradeRegistry registry = mock(UpgradeRegistry.class);
+        UpgradeRequirement requirement = mock(UpgradeRequirement.class);
+        when(requirement.isMet(player, economy)).thenReturn(true);
+        UpgradeEffect effect = mock(UpgradeEffect.class);
+        when(effect.validate(org.mockito.ArgumentMatchers.eq(PLAYER_ID),
+            org.mockito.ArgumentMatchers.any(UpgradeContext.class)))
+            .thenReturn(VaultResult.failure(VaultFailure.SLOT_FULL, "Maximum armory slots reached."));
+        UpgradeDefinition upgrade = new UpgradeDefinition(
+            "armory-slot-2",
+            "Armory Slot II",
+            "More gear",
+            List.of(requirement),
+            List.of(effect)
+        );
+        when(registry.find("armory-slot-2")).thenReturn(upgrade);
+        when(bankService.purchasedUpgrades(PLAYER_ID)).thenReturn(List.of());
+
+        UpgradesDialog.confirmPurchase(
+            player, "armory-slot-2", registry, bankService, storageService, armoryService, economy, messages()
+        );
+
+        verify(requirement, never()).consume(player, economy);
+        verify(effect, never()).apply(org.mockito.ArgumentMatchers.eq(PLAYER_ID),
+            org.mockito.ArgumentMatchers.any(UpgradeContext.class));
+        verify(bankService, never()).recordUpgrade(PLAYER_ID, "armory-slot-2");
     }
 
     @Test
@@ -114,10 +154,15 @@ class UpgradesDialogTest {
         HavenEconomyService economy = mock(HavenEconomyService.class);
         HavenVaultBankService bankService = mock(HavenVaultBankService.class);
         HavenVaultStorageService storageService = mock(HavenVaultStorageService.class);
+        HavenVaultArmoryService armoryService = mock(HavenVaultArmoryService.class);
         UpgradeRegistry registry = mock(UpgradeRegistry.class);
         UpgradeRequirement requirement = mock(UpgradeRequirement.class);
         when(requirement.isMet(player, economy)).thenReturn(true);
         UpgradeEffect effect = mock(UpgradeEffect.class);
+        when(effect.validate(org.mockito.ArgumentMatchers.eq(PLAYER_ID),
+            org.mockito.ArgumentMatchers.any(UpgradeContext.class))).thenReturn(VaultResult.success());
+        when(effect.apply(org.mockito.ArgumentMatchers.eq(PLAYER_ID),
+            org.mockito.ArgumentMatchers.any(UpgradeContext.class))).thenReturn(VaultResult.success());
         UpgradeDefinition upgrade = new UpgradeDefinition(
             "bank-cap-1",
             "Bank Cap I",
@@ -131,11 +176,12 @@ class UpgradesDialogTest {
             .thenReturn(VaultResult.success(mock(BankAccountView.class)));
 
         UpgradesDialog.confirmPurchase(
-            player, "bank-cap-1", registry, bankService, storageService, economy, messages()
+            player, "bank-cap-1", registry, bankService, storageService, armoryService, economy, messages()
         );
 
         verify(requirement).consume(player, economy);
-        verify(effect).apply(PLAYER_ID, bankService, storageService);
+        verify(effect).apply(org.mockito.ArgumentMatchers.eq(PLAYER_ID),
+            org.mockito.ArgumentMatchers.any(UpgradeContext.class));
         verify(bankService).recordUpgrade(PLAYER_ID, "bank-cap-1");
     }
 

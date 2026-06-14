@@ -181,9 +181,82 @@ upgrades:
     effects:
       - type: storage-slots
         count: 9
+  armory-slot-2:
+    display-name: "Armory Slot II"
+    description: "Unlocks a second armory slot."
+    requirements:
+      - type: money
+        amount: 25000
+    effects:
+      - type: armory-slots
+        count: 1
+  armory-slot-3:
+    display-name: "Armory Slot III"
+    description: "Unlocks a third armory slot."
+    requirements:
+      - type: money
+        amount: 75000
+    effects:
+      - type: armory-slots
+        count: 1
+  armory-slot-4:
+    display-name: "Armory Slot IV"
+    description: "Unlocks a fourth armory slot."
+    requirements:
+      - type: money
+        amount: 150000
+    effects:
+      - type: armory-slots
+        count: 1
+  armory-slot-5:
+    display-name: "Armory Slot V"
+    description: "Unlocks a fifth armory slot."
+    requirements:
+      - type: money
+        amount: 250000
+    effects:
+      - type: armory-slots
+        count: 1
+  armory-slot-6:
+    display-name: "Armory Slot VI"
+    description: "Unlocks a sixth armory slot."
+    requirements:
+      - type: money
+        amount: 400000
+    effects:
+      - type: armory-slots
+        count: 1
+  armory-slot-7:
+    display-name: "Armory Slot VII"
+    description: "Unlocks a seventh armory slot."
+    requirements:
+      - type: money
+        amount: 600000
+    effects:
+      - type: armory-slots
+        count: 1
+  armory-slot-8:
+    display-name: "Armory Slot VIII"
+    description: "Unlocks an eighth armory slot."
+    requirements:
+      - type: money
+        amount: 850000
+    effects:
+      - type: armory-slots
+        count: 1
+  armory-slot-9:
+    display-name: "Armory Slot IX"
+    description: "Unlocks a ninth armory slot."
+    requirements:
+      - type: money
+        amount: 1200000
+    effects:
+      - type: armory-slots
+        count: 1
 
 armory:
   enabled: true
+  default-slots: 1
   max-sets: 9
   reject-unsafe-enchantments: true
   reject-damaged-items: false

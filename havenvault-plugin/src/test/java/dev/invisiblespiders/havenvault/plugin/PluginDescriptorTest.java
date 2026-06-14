@@ -123,6 +123,10 @@ class PluginDescriptorTest {
         assertThat(config.getString("date.timezone")).isEqualTo("system");
 
         assertThat(config.getConfigurationSection("armory")).isNotNull();
+        assertThat(config.getInt("armory.default-slots")).isEqualTo(1);
+        assertThat(config.getInt("armory.max-sets")).isGreaterThan(1);
+        assertThat(config.getMapList("upgrades.armory-slot-2.effects"))
+            .anySatisfy(effect -> assertThat(effect.get("type")).isEqualTo("armory-slots"));
         assertThat(config.getBoolean("backups.enabled")).isTrue();
         assertThat(config.getInt("backups.retain-days")).isPositive();
         assertThat(config.getStringList("backups.systems"))

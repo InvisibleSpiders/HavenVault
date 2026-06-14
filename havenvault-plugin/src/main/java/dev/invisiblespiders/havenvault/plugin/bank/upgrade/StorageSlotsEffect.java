@@ -1,7 +1,6 @@
 package dev.invisiblespiders.havenvault.plugin.bank.upgrade;
 
-import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
-import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import java.util.UUID;
 
 public final class StorageSlotsEffect implements UpgradeEffect {
@@ -13,7 +12,7 @@ public final class StorageSlotsEffect implements UpgradeEffect {
     }
 
     @Override
-    public void apply(UUID playerId, HavenVaultBankService bankService, HavenVaultStorageService storageService) {
-        storageService.addSlots(playerId, count);
+    public VaultResult<Void> apply(UUID playerId, UpgradeContext context) {
+        return context.storageService().addSlots(playerId, count);
     }
 }

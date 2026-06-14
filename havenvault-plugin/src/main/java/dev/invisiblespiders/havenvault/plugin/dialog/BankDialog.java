@@ -2,6 +2,7 @@ package dev.invisiblespiders.havenvault.plugin.dialog;
 
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.havenvault.api.model.BankAccountView;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
@@ -45,7 +46,7 @@ public final class BankDialog {
         ClaimChunkUpgradeService claimUpgradeService
     ) {
         show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, settings, null, ServerBankHistorySettings.defaults(), messages, claimUpgradeService);
+            null, null, settings, null, ServerBankHistorySettings.defaults(), messages, claimUpgradeService);
     }
 
     public static void show(
@@ -62,7 +63,7 @@ public final class BankDialog {
         ClaimChunkUpgradeService claimUpgradeService
     ) {
         show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            serverBankService, settings, serverBankSettings, ServerBankHistorySettings.defaults(), messages,
+            serverBankService, null, settings, serverBankSettings, ServerBankHistorySettings.defaults(), messages,
             claimUpgradeService);
     }
 
@@ -74,6 +75,26 @@ public final class BankDialog {
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
         ServerBankService serverBankService,
+        HavenVaultArmoryService armoryService,
+        GuiSettings.BankDialogSettings settings,
+        GuiSettings.ServerBankDialogSettings serverBankSettings,
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
+    ) {
+        show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
+            serverBankService, armoryService, settings, serverBankSettings, ServerBankHistorySettings.defaults(), messages,
+            claimUpgradeService);
+    }
+
+    public static void show(
+        Player player,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        ServerBankService serverBankService,
+        HavenVaultArmoryService armoryService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
         ServerBankHistorySettings serverBankHistorySettings,
@@ -122,7 +143,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankDepositDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
             }, opts))
             .build();
 
@@ -131,7 +152,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankWithdrawDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
             }, opts))
             .build();
 
@@ -140,7 +161,7 @@ public final class BankDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
             }, opts))
             .build();
 

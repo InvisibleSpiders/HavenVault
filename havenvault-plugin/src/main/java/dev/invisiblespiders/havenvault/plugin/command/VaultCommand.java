@@ -9,6 +9,7 @@ import dev.invisiblespiders.havenvault.plugin.backup.BackupManager;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupSystemResult;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeContext;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimLimitService;
@@ -405,8 +406,22 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             messages.send(sender, "admin.player-not-found", "Player not found: {player}", Map.of("player", playerName));
             return;
         }
+        UpgradeContext context = new UpgradeContext(bankService, storageService, armoryService);
         for (UpgradeEffect effect : def.effects()) {
-            effect.apply(playerId.get(), bankService, storageService);
+            VaultResult<Void> result = effect.validate(playerId.get(), context);
+            if (!result.succeeded()) {
+                messages.send(sender, "admin.bank.upgrade-record-failed", "Failed to record upgrade: {reason}",
+                    Map.of("reason", failureText(result)));
+                return;
+            }
+        }
+        for (UpgradeEffect effect : def.effects()) {
+            VaultResult<Void> result = effect.apply(playerId.get(), context);
+            if (!result.succeeded()) {
+                messages.send(sender, "admin.bank.upgrade-record-failed", "Failed to record upgrade: {reason}",
+                    Map.of("reason", failureText(result)));
+                return;
+            }
         }
         VaultResult<?> record = bankService.recordUpgrade(playerId.get(), upgradeId);
         if (record.succeeded()) {

@@ -81,7 +81,7 @@ public final class ClaimChunkUpgradeService {
         }
 
         try {
-            new ClaimChunkLimitEffect(limitService, chunks).apply(playerId, null, null);
+            limitService.addChunks(playerId, chunks);
         } catch (Exception e) {
             refund(player, economy, cost, chunks);
             log.warning("addChunks failed for " + playerId + " after payment: " + e.getMessage());

@@ -1,7 +1,6 @@
 package dev.invisiblespiders.havenvault.plugin.bank.upgrade;
 
-import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
-import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
+import dev.invisiblespiders.havenvault.api.model.VaultResult;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -14,7 +13,9 @@ public final class BankCapIncreaseEffect implements UpgradeEffect {
     }
 
     @Override
-    public void apply(UUID playerId, HavenVaultBankService bankService, HavenVaultStorageService storageService) {
-        bankService.increaseBankCap(playerId, delta);
+    public VaultResult<Void> apply(UUID playerId, UpgradeContext context) {
+        VaultResult<?> result = context.bankService().increaseBankCap(playerId, delta);
+        if (result.succeeded()) return VaultResult.success();
+        return VaultResult.failure(result.failure().orElseThrow(), result.message());
     }
 }

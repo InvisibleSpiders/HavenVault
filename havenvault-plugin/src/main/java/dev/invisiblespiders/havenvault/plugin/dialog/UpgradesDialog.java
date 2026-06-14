@@ -2,10 +2,12 @@ package dev.invisiblespiders.havenvault.plugin.dialog;
 
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.havenvault.api.model.VaultResult;
+import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
+import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeContext;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRequirement;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
@@ -42,6 +44,7 @@ public final class UpgradesDialog {
         Player player,
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
+        HavenVaultArmoryService armoryService,
         HavenEconomyService economy,
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
@@ -50,7 +53,22 @@ public final class UpgradesDialog {
         ClaimChunkUpgradeService claimUpgradeService
     ) {
         show(player, bankService, storageService, economy, moneyFormatter, upgradeRegistry,
-            null, settings, null, messages, claimUpgradeService);
+            null, armoryService, settings, null, messages, claimUpgradeService);
+    }
+
+    public static void show(
+        Player player,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenEconomyService economy,
+        MoneyFormatter moneyFormatter,
+        UpgradeRegistry upgradeRegistry,
+        GuiSettings.BankDialogSettings settings,
+        Messages messages,
+        ClaimChunkUpgradeService claimUpgradeService
+    ) {
+        show(player, bankService, storageService, null, economy, moneyFormatter, upgradeRegistry,
+            settings, messages, claimUpgradeService);
     }
 
     public static void show(
@@ -61,6 +79,7 @@ public final class UpgradesDialog {
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
         ServerBankService serverBankService,
+        HavenVaultArmoryService armoryService,
         GuiSettings.BankDialogSettings settings,
         GuiSettings.ServerBankDialogSettings serverBankSettings,
         Messages messages,
@@ -91,12 +110,12 @@ public final class UpgradesDialog {
                 .action(DialogAction.customClick((view, audience) -> {
                     if (!(audience instanceof Player p)) return;
                     if (action == UpgradeAction.CONFIRM) {
-                        showConfirm(p, defId, bankService, storageService, economy, moneyFormatter,
+                        showConfirm(p, defId, bankService, storageService, armoryService, economy, moneyFormatter,
                             upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
                     } else if (action == UpgradeAction.EXPLAIN_LOCKED) {
                         explainLocked(p, def, economy, settings, messages);
                         UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                            upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
                     }
                 }, BankDialog.oneTimeOpts()))
                 .build());
@@ -129,7 +148,8 @@ public final class UpgradesDialog {
                                 "&cRequirement not met: {requirement}",
                                 Map.of("requirement", costLabel));
                             UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                                upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                                upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings,
+                                messages, claimUpgradeService);
                             return;
                         }
                         PurchaseResult result = claimUpgradeService.purchase(
@@ -142,7 +162,7 @@ public final class UpgradesDialog {
                             p.sendMessage(Component.text(result.message(), NamedTextColor.RED));
                         }
                         UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                            upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                            upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
                     }, BankDialog.oneTimeOpts()))
                     .build());
             }
@@ -152,7 +172,8 @@ public final class UpgradesDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 BankDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings,
+                    messages, claimUpgradeService);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -199,6 +220,7 @@ public final class UpgradesDialog {
         String upgradeId,
         HavenVaultBankService bankService,
         HavenVaultStorageService storageService,
+        HavenVaultArmoryService armoryService,
         HavenEconomyService economy,
         MoneyFormatter moneyFormatter,
         UpgradeRegistry upgradeRegistry,
@@ -218,9 +240,9 @@ public final class UpgradesDialog {
                 player, settings.upgradesConfirmButton, Map.of("upgrade", def.displayName())))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
-                confirmPurchase(p, upgradeId, upgradeRegistry, bankService, storageService, economy, messages);
+                confirmPurchase(p, upgradeId, upgradeRegistry, bankService, storageService, armoryService, economy, messages);
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -229,7 +251,7 @@ public final class UpgradesDialog {
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
                 UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, settings, serverBankSettings, messages, claimUpgradeService);
+                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
             }, BankDialog.oneTimeOpts()))
             .build();
 
@@ -359,6 +381,18 @@ public final class UpgradesDialog {
         HavenEconomyService economy,
         Messages messages
     ) {
+        confirmPurchase(player, upgradeId, upgradeRegistry, bankService, storageService, null, economy, messages);
+    }
+
+    static void confirmPurchase(
+        Player player, String upgradeId,
+        UpgradeRegistry upgradeRegistry,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenVaultArmoryService armoryService,
+        HavenEconomyService economy,
+        Messages messages
+    ) {
         UpgradeDefinition def = upgradeRegistry.find(upgradeId);
         if (def == null) {
             messages.sendComponent(player, "upgrades.unknown", "&cUnknown upgrade.");
@@ -379,12 +413,27 @@ public final class UpgradesDialog {
             }
         }
 
+        UpgradeContext context = new UpgradeContext(bankService, storageService, armoryService);
+        for (UpgradeEffect effect : def.effects()) {
+            VaultResult<Void> result = effect.validate(player.getUniqueId(), context);
+            if (!result.succeeded()) {
+                messages.sendComponent(player, "upgrades.record-failed", "&cFailed to record upgrade: {reason}",
+                    Map.of("reason", result.message()));
+                return;
+            }
+        }
+
         for (UpgradeRequirement req : def.requirements()) {
             req.consume(player, economy);
         }
 
         for (UpgradeEffect effect : def.effects()) {
-            effect.apply(player.getUniqueId(), bankService, storageService);
+            VaultResult<Void> result = effect.apply(player.getUniqueId(), context);
+            if (!result.succeeded()) {
+                messages.sendComponent(player, "upgrades.record-failed", "&cFailed to record upgrade: {reason}",
+                    Map.of("reason", result.message()));
+                return;
+            }
         }
 
         VaultResult<?> record = bankService.recordUpgrade(player.getUniqueId(), upgradeId);
