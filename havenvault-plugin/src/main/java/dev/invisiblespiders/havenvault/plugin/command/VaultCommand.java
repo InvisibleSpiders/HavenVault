@@ -8,9 +8,6 @@ import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupManager;
 import dev.invisiblespiders.havenvault.plugin.backup.BackupSystemResult;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
-import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeDefinition;
-import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeContext;
-import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeEffect;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimLimitService;
 import dev.invisiblespiders.havenvault.plugin.dialog.ServerBankAdminHistoryDialog;
@@ -347,13 +344,18 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 3) {
-            messages.send(sender, "admin.bank.usage", "Usage: /vault admin bank <cap|upgrade> ...");
+            messages.send(sender, "admin.bank.usage", "Usage: /vault admin bank <cap> ...");
             return;
         }
         switch (args[2].toLowerCase()) {
             case "cap"     -> handleAdminBankCap(sender, args);
-            case "upgrade" -> handleAdminBankUpgrade(sender, args);
-            default        -> messages.send(sender, "admin.bank.usage", "Usage: /vault admin bank <cap|upgrade> ...");
+            case "upgrade" -> messages.send(sender, "admin.bank.upgrade-moved",
+                "Use /haven upgrades grant {player} {upgrade}",
+                Map.of(
+                    "player", args.length > 3 ? args[3] : "<player>",
+                    "upgrade", args.length > 4 ? args[4] : "<upgrade-id>"
+                ));
+            default        -> messages.send(sender, "admin.bank.usage", "Usage: /vault admin bank <cap> ...");
         }
     }
 
@@ -385,60 +387,6 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
                 Map.of("player", playerName, "cap", cap.toPlainString()));
         } else {
             sendFailed(sender, result);
-        }
-    }
-
-    private void handleAdminBankUpgrade(CommandSender sender, String[] args) {
-        if (args.length < 5) {
-            messages.send(sender, "admin.bank.upgrade-usage", "Usage: /vault admin bank upgrade <player> <upgrade-id>");
-            return;
-        }
-        String playerName = args[3];
-        String upgradeId = args[4];
-        UpgradeDefinition def = upgradeRegistry.get().find(upgradeId);
-        if (def == null) {
-            messages.send(sender, "admin.bank.unknown-upgrade", "Unknown upgrade: {upgrade}",
-                Map.of("upgrade", upgradeId));
-            return;
-        }
-        Optional<UUID> playerId = playerResolver.apply(playerName);
-        if (playerId.isEmpty()) {
-            messages.send(sender, "admin.player-not-found", "Player not found: {player}", Map.of("player", playerName));
-            return;
-        }
-        if (bankService.purchasedUpgrades(playerId.get()).contains(upgradeId)) {
-            messages.send(sender, "admin.bank.upgrade-already-owned", "{player} already owns {upgrade}.",
-                Map.of("player", playerName, "upgrade", upgradeId));
-            return;
-        }
-        UpgradeContext context = new UpgradeContext(bankService, storageService, armoryService);
-        for (UpgradeEffect effect : def.effects()) {
-            VaultResult<Void> result = effect.validate(playerId.get(), context);
-            if (!result.succeeded()) {
-                messages.send(sender, "admin.bank.upgrade-record-failed", "Failed to record upgrade: {reason}",
-                    Map.of("reason", failureText(result)));
-                return;
-            }
-        }
-        List<UpgradeEffect> appliedEffects = new java.util.ArrayList<>();
-        for (UpgradeEffect effect : def.effects()) {
-            VaultResult<Void> result = effect.apply(playerId.get(), context);
-            if (!result.succeeded()) {
-                rollbackEffects(appliedEffects, playerId.get(), context);
-                messages.send(sender, "admin.bank.upgrade-record-failed", "Failed to record upgrade: {reason}",
-                    Map.of("reason", failureText(result)));
-                return;
-            }
-            appliedEffects.add(effect);
-        }
-        VaultResult<?> record = bankService.recordUpgrade(playerId.get(), upgradeId);
-        if (record.succeeded()) {
-            messages.send(sender, "admin.bank.upgrade-granted", "Granted upgrade {upgrade} to {player}.",
-                Map.of("upgrade", upgradeId, "player", playerName));
-        } else {
-            rollbackEffects(appliedEffects, playerId.get(), context);
-            messages.send(sender, "admin.bank.upgrade-record-failed", "Failed to record upgrade: {reason}",
-                Map.of("reason", failureText(record)));
         }
     }
 
@@ -805,19 +753,12 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
 
     private List<String> completeBank(CommandSender sender, String[] args) {
         if (!sender.hasPermission("havenvault.admin.bank")) return List.of();
-        if (args.length == 3) return filterPrefix(List.of("cap", "upgrade"), args[2]);
+        if (args.length == 3) return filterPrefix(List.of("cap"), args[2]);
         if (args.length == 4) {
             return switch (args[2].toLowerCase()) {
                 case "cap" -> filterPrefix(List.of("set"), args[3]);
-                case "upgrade" -> onlinePlayerNames(args[3]);
                 default -> List.of();
             };
-        }
-        if (args.length == 5 && args[2].equalsIgnoreCase("upgrade")) {
-            return upgradeRegistry.get().all().stream()
-                .map(UpgradeDefinition::id)
-                .filter(id -> id.startsWith(args[4].toLowerCase()))
-                .toList();
         }
         return List.of();
     }
@@ -1013,13 +954,4 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
         messages.send(sender, "admin.failed", "Failed: {reason}", Map.of("reason", failureText(result)));
     }
 
-    private static void rollbackEffects(
-        List<UpgradeEffect> effects,
-        UUID playerId,
-        UpgradeContext context
-    ) {
-        for (int i = effects.size() - 1; i >= 0; i--) {
-            effects.get(i).rollback(playerId, context);
-        }
-    }
 }

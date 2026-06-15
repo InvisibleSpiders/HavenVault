@@ -1,0 +1,174 @@
+categories:
+  bank:
+    name: "Bank"
+    icon: "GOLD_INGOT"
+    sort: 10
+  storage:
+    name: "Storage"
+    icon: "CHEST"
+    sort: 20
+  armory:
+    name: "Armory"
+    icon: "IRON_CHESTPLATE"
+    sort: 30
+
+armory:
+  default-slots: 1
+  max-slots: 9
+
+upgrades:
+  bank-cap:
+    category: "bank"
+    scope: "PLAYER"
+    visibility: "VISIBLE"
+    levels:
+      1:
+        name: "Bank Cap I"
+        description:
+          - "Increases your max bank balance by 1,000."
+        requirements:
+          - type: "money"
+            amount: "1000"
+        effects:
+          - type: "bank-cap"
+            amount: "1000"
+      2:
+        name: "Bank Cap II"
+        description:
+          - "Increases your max bank balance by 500,000."
+        requirements:
+          - type: "money"
+            amount: "25000"
+        effects:
+          - type: "bank-cap"
+            amount: "500000"
+      3:
+        name: "Bank Cap III"
+        description:
+          - "Increases your max bank balance by 1,000,000."
+        requirements:
+          - type: "money"
+            amount: "100000"
+        effects:
+          - type: "bank-cap"
+            amount: "1000000"
+  storage-slots:
+    category: "storage"
+    scope: "PLAYER"
+    visibility: "VISIBLE"
+    levels:
+      1:
+        name: "Storage Slots I"
+        description:
+          - "Grants 1 additional storage slot."
+        requirements:
+          - type: "money"
+            amount: "1000"
+        effects:
+          - type: "storage-slots"
+            count: "1"
+      2:
+        name: "Storage Slots II"
+        description:
+          - "Grants 9 additional storage slots."
+        requirements:
+          - type: "money"
+            amount: "25000"
+        effects:
+          - type: "storage-slots"
+            count: "9"
+      3:
+        name: "Storage Slots III"
+        description:
+          - "Grants 9 more storage slots."
+        requirements:
+          - type: "money"
+            amount: "75000"
+        effects:
+          - type: "storage-slots"
+            count: "9"
+  armory-slots:
+    category: "armory"
+    scope: "PLAYER"
+    visibility: "VISIBLE"
+    levels:
+      1:
+        name: "Armory Slot II"
+        description:
+          - "Unlocks a second armory slot."
+        requirements:
+          - type: "money"
+            amount: "1000"
+        effects:
+          - type: "armory-slots"
+            count: "1"
+      2:
+        name: "Armory Slot III"
+        description:
+          - "Unlocks a third armory slot."
+        requirements:
+          - type: "money"
+            amount: "75000"
+        effects:
+          - type: "armory-slots"
+            count: "1"
+      3:
+        name: "Armory Slot IV"
+        description:
+          - "Unlocks a fourth armory slot."
+        requirements:
+          - type: "money"
+            amount: "150000"
+        effects:
+          - type: "armory-slots"
+            count: "1"
+      4:
+        name: "Armory Slot V"
+        description:
+          - "Unlocks a fifth armory slot."
+        requirements:
+          - type: "money"
+            amount: "250000"
+        effects:
+          - type: "armory-slots"
+            count: "1"
+      5:
+        name: "Armory Slot VI"
+        description:
+          - "Unlocks a sixth armory slot."
+        requirements:
+          - type: "money"
+            amount: "400000"
+        effects:
+          - type: "armory-slots"
+            count: "1"
+      6:
+        name: "Armory Slot VII"
+        description:
+          - "Unlocks a seventh armory slot."
+        requirements:
+          - type: "money"
+            amount: "600000"
+        effects:
+          - type: "armory-slots"
+            count: "1"
+      7:
+        name: "Armory Slot VIII"
+        description:
+          - "Unlocks an eighth armory slot."
+        requirements:
+          - type: "money"
+            amount: "850000"
+        effects:
+          - type: "armory-slots"
+            count: "1"
+      8:
+        name: "Armory Slot IX"
+        description:
+          - "Unlocks a ninth armory slot."
+        requirements:
+          - type: "money"
+            amount: "1200000"
+        effects:
+          - type: "armory-slots"
+            count: "1"

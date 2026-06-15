@@ -27,10 +27,21 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Check out HavenCore
+        uses: actions/checkout@v4
+        with:
+          repository: InvisibleSpiders/HavenCore
+          path: .deps/HavenCore
+
+      - name: Publish HavenCore API locally
+        run: |
+          chmod +x .deps/HavenCore/gradlew
+          .deps/HavenCore/gradlew -p .deps/HavenCore :haven-api:publishToMavenLocal --no-daemon
+
       - name: Build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew test build
+        run: ./gradlew -PuseMavenLocal=true test build
 
       - name: Upload plugin JAR
         if: github.ref == 'refs/heads/main'

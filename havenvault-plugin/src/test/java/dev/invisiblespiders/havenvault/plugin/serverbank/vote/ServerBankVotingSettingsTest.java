@@ -31,8 +31,6 @@ class ServerBankVotingSettingsTest {
         assertThat(voting.rerollCost().amount()).contains(new BigDecimal("5000.00"));
 
         assertThat(rewards.expireAfter()).isEqualTo(Duration.ofDays(7));
-        assertThat(rewards.autoClaimOnLogin()).isTrue();
-        assertThat(rewards.claimCommandEnabled()).isTrue();
     }
 
     @Test
@@ -46,8 +44,6 @@ class ServerBankVotingSettingsTest {
         config.set("server-bank.voting.allow-vote-change", true);
         config.set("server-bank.voting.reroll.enabled", false);
         config.set("server-bank.rewards.expire-after", "2d");
-        config.set("server-bank.rewards.auto-claim-on-login", false);
-        config.set("server-bank.rewards.claim-command-enabled", false);
 
         ServerBankVotingSettings voting = ServerBankVotingSettings.from(config);
         ServerBankRewardSettings rewards = ServerBankRewardSettings.from(config);
@@ -60,8 +56,6 @@ class ServerBankVotingSettingsTest {
         assertThat(voting.allowVoteChange()).isTrue();
         assertThat(voting.rerollEnabled()).isFalse();
         assertThat(rewards.expireAfter()).isEqualTo(Duration.ofDays(2));
-        assertThat(rewards.autoClaimOnLogin()).isFalse();
-        assertThat(rewards.claimCommandEnabled()).isFalse();
     }
 
     private static YamlConfiguration defaultConfig() {

@@ -81,6 +81,7 @@ armory:
   overwrite-success: "&aSlot overwritten. Previous set returned to your inventory."
 
 upgrades:
+  unavailable: "&cUpgrades are unavailable right now."
   unknown: "&cUnknown upgrade."
   already-owned: "&cYou already own {upgrade}."
   requirement-not-met: "&cRequirement not met: {requirement}"
@@ -105,7 +106,7 @@ admin:
   cap-non-negative: "Cap must be non-negative."
   backup-created: "&aHavenVault backup created for &f{system}&a."
   backup-failed: "&cHavenVault backup failed for &f{system}&c: &f{reason}"
-  config-updated: "&6[HavenVault] &eNew configuration entries were added on this update. Review config.yml, messages.yml, and gui.yml for new options."
+  config-updated: "&6[HavenVault] &eNew configuration entries were added on this update. Review config.yml, messages.yml, gui.yml, and upgrades.yml for new options."
   storage:
     no-permission: "You do not have permission to administer storage."
     usage: "Usage: /vault admin storage <slots|slotcap> ..."
@@ -118,10 +119,11 @@ admin:
     slotcap-set: "Set {player} slot {slot} capacity to {capacity}."
   bank:
     no-permission: "You do not have permission to administer the bank."
-    usage: "Usage: /vault admin bank <cap|upgrade> ..."
+    usage: "Usage: /vault admin bank <cap> ..."
     cap-usage: "Usage: /vault admin bank cap set <player> <amount>"
     cap-set: "Set {player} bank cap to {cap}."
-    upgrade-usage: "Usage: /vault admin bank upgrade <player> <upgrade-id>"
+    upgrade-moved: "HavenVault upgrades are managed by HavenCore. Use /haven upgrades grant {player} {upgrade}."
+    upgrade-usage: "Use /haven upgrades grant <player> <upgrade-id>"
     unknown-upgrade: "Unknown upgrade: {upgrade}"
     upgrade-granted: "Granted upgrade {upgrade} to {player}."
     upgrade-record-failed: "Failed to record upgrade: {reason}"

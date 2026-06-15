@@ -4,6 +4,8 @@ import dev.invisiblespiders.haven.api.HavenAPI;
 import dev.invisiblespiders.haven.api.service.HavenDataSource;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.haven.api.service.HavenSuiteRegistry;
+import dev.invisiblespiders.haven.api.reward.HavenRewardService;
+import dev.invisiblespiders.haven.api.upgrade.HavenUpgradeService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
@@ -45,10 +47,15 @@ import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankHistorySettings;
 import dev.invisiblespiders.havenvault.plugin.service.StorageServiceImpl;
 import dev.invisiblespiders.havenvault.plugin.serverbank.ServerBankMilestones;
+import dev.invisiblespiders.havenvault.plugin.serverbank.event.ServerBankEventExecutor;
+import dev.invisiblespiders.havenvault.plugin.serverbank.reward.ServerBankRewardProvider;
+import dev.invisiblespiders.havenvault.plugin.serverbank.reward.ServerBankRewardSettings;
 import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.suite.VaultSuiteEntry;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import dev.invisiblespiders.havenvault.plugin.text.TextFormatter;
+import dev.invisiblespiders.havenvault.plugin.upgrade.HavenVaultUpgradeProvider;
+import dev.invisiblespiders.havenvault.plugin.upgrade.HavenVaultUpgradeRuntime;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -78,6 +85,8 @@ public final class HavenVaultPlugin extends JavaPlugin {
     private final AtomicReference<ArmoryItemValidator> validatorRef = new AtomicReference<>();
     private final AtomicReference<ItemBlacklist> blacklistRef = new AtomicReference<>();
     private final AtomicReference<UpgradeRegistry> upgradeRegistryRef = new AtomicReference<>();
+    private HavenVaultUpgradeRuntime upgradeRuntime;
+    private ServerBankEventExecutor serverBankEventExecutor;
 
     @Override
     public void onEnable() {
@@ -88,7 +97,8 @@ public final class HavenVaultPlugin extends JavaPlugin {
         // Use non-short-circuit | so both files are always merged
         boolean anyNewDefaults = configHasNew
             | mergeDefaults("messages.yml")
-            | mergeDefaults("gui.yml");
+            | mergeDefaults("gui.yml")
+            | mergeDefaults("upgrades.yml");
 
         StorageSlotRepository storageRepository;
         BankAccountRepository bankRepository;
@@ -127,16 +137,30 @@ public final class HavenVaultPlugin extends JavaPlugin {
             new BankServiceImpl(bankRepository, economyService, interestEngine);
         ServerBankMilestones serverBankMilestones = ServerBankMilestones.from(getConfig(), getLogger());
         ServerBankHistorySettings serverBankHistorySettings = ServerBankHistorySettings.from(getConfig());
+        ServerBankRewardSettings serverBankRewardSettings = ServerBankRewardSettings.from(getConfig());
+        HavenRewardService rewardService = resolveRewards();
         ServerBankService serverBankService =
-            new ServerBankService(serverBankRepository, bankRepository, economyService, serverBankMilestones);
+            new ServerBankService(
+                serverBankRepository,
+                bankRepository,
+                economyService,
+                serverBankMilestones,
+                rewardService,
+                serverBankRewardSettings,
+                Clock.systemUTC(),
+                getLogger()
+            );
+        serverBankEventExecutor = new ServerBankEventExecutor(serverBankService);
 
-        UpgradeRegistry upgradeRegistry = UpgradeRegistry.from(getConfig(), getLogger());
+        UpgradeRegistry upgradeRegistry = UpgradeRegistry.from(new YamlConfiguration(), getLogger());
         boolean serverBankEnabled = getConfig().getBoolean("server-bank.enabled", true);
 
         getServer().getServicesManager().register(
             HavenVaultStorageService.class, storageService, this, ServicePriority.Normal);
         getServer().getServicesManager().register(
             HavenVaultBankService.class, bankService, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(
+            ServerBankEventExecutor.class, serverBankEventExecutor, this, ServicePriority.Normal);
         int maxArmorySets = Math.max(1, getConfig().getInt("armory.max-sets", 9));
         int defaultArmorySlots = Math.max(0, Math.min(
             getConfig().getInt("armory.default-slots", 1),
@@ -145,6 +169,25 @@ public final class HavenVaultPlugin extends JavaPlugin {
         ArmoryServiceImpl armoryService = new ArmoryServiceImpl(armoryRepository, defaultArmorySlots);
         getServer().getServicesManager().register(
             HavenVaultArmoryService.class, armoryService, this, ServicePriority.Normal);
+
+        YamlConfiguration upgradesConfig = YamlConfiguration.loadConfiguration(
+            getDataFolder().toPath().resolve("upgrades.yml").toFile());
+        upgradeRuntime = new HavenVaultUpgradeRuntime(
+            () -> HavenAPI.get(HavenUpgradeService.class),
+            bankService,
+            storageService,
+            armoryService,
+            getLogger()
+        );
+        upgradeRuntime.reload(upgradesConfig);
+        if (rewardService != null) {
+            try {
+                rewardService.unregisterProvider(ServerBankRewardProvider.ID);
+                rewardService.registerProvider(new ServerBankRewardProvider(economyService, getLogger()));
+            } catch (RuntimeException e) {
+                getLogger().warning("Could not register HavenVault server-bank reward provider: " + e.getMessage());
+            }
+        }
 
         ArmoryItemValidator armoryValidator = ArmoryItemValidator.from(getConfig());
 
@@ -168,7 +211,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         if (anyNewDefaults) {
             String notifyMsg = messages.getString(
                 "admin.config-updated",
-                "&6[HavenVault] &eNew config entries were added. Review config.yml, messages.yml, and gui.yml.");
+                "&6[HavenVault] &eNew config entries were added. Review config.yml, messages.yml, gui.yml, and upgrades.yml.");
             getServer().getPluginManager().registerEvents(
                 new ConfigUpdateNotifier(messagesService), this);
             getLogger().info("New default config entries detected — admin notification queued.");
@@ -179,7 +222,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
                 HavenAPI.get(HavenSuiteRegistry.class);
             suiteRegistry.register(new VaultSuiteEntry(
                 this, messagesRef, guiRef, validatorRef, blacklistRef, upgradeRegistryRef,
-                claimUpgradeService, economyService));
+                claimUpgradeService, economyService, upgradeRuntime::reload));
         } catch (IllegalStateException e) {
             getLogger().warning("HavenSuiteRegistry not available — reload via /haven reload will not work: "
                 + e.getMessage());
@@ -308,6 +351,16 @@ public final class HavenVaultPlugin extends JavaPlugin {
             .orElse(null);
     }
 
+    private HavenRewardService resolveRewards() {
+        try {
+            return HavenAPI.get(HavenRewardService.class);
+        } catch (RuntimeException e) {
+            getLogger().warning("Reward service unavailable - server-bank offline reward queue disabled: "
+                + e.getMessage());
+            return null;
+        }
+    }
+
     @SuppressWarnings("deprecation")
     private Optional<UUID> resolvePlayer(String name) {
         Player online = getServer().getPlayerExact(name);
@@ -341,11 +394,24 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (upgradeRuntime != null) {
+            upgradeRuntime.unregister();
+        } else {
+            try {
+                HavenUpgradeService upgradeService = HavenAPI.get(HavenUpgradeService.class);
+                upgradeService.unregisterProvider(HavenVaultUpgradeProvider.ID);
+            } catch (RuntimeException ignored) {}
+        }
+        try {
+            HavenRewardService rewardService = HavenAPI.get(HavenRewardService.class);
+            rewardService.unregisterProvider(ServerBankRewardProvider.ID);
+        } catch (RuntimeException ignored) {}
         try {
             HavenSuiteRegistry suiteRegistry = HavenAPI.get(HavenSuiteRegistry.class);
             suiteRegistry.unregister("HavenVault");
         } catch (IllegalStateException ignored) {}
         getServer().getServicesManager().unregisterAll(this);
+        serverBankEventExecutor = null;
         getLogger().info("HavenVault disabled.");
     }
 }

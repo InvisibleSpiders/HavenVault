@@ -2,22 +2,29 @@ package dev.invisiblespiders.havenvault.plugin.dialog;
 
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
+import dev.invisiblespiders.haven.api.upgrade.UpgradeViewRequest;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
 import dev.invisiblespiders.havenvault.plugin.bank.MoneyFormatter;
 import dev.invisiblespiders.havenvault.plugin.bank.upgrade.UpgradeRegistry;
-import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
-import dev.invisiblespiders.havenvault.plugin.command.UpgradesCommand;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
 import dev.invisiblespiders.havenvault.plugin.service.ServerBankService;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
-import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
 class BankDialogRoutingTest {
+
+    @Test
+    void bankUpgradeButtonUsesHavenVaultProviderAndCategories() {
+        UpgradeViewRequest request = BankDialog.havenVaultUpgradeRequest();
+
+        org.assertj.core.api.Assertions.assertThat(request.providerIds()).containsExactly("havenvault");
+        org.assertj.core.api.Assertions.assertThat(request.categoryIds())
+            .containsExactlyInAnyOrder("bank", "storage", "armory");
+    }
 
     @Test
     void moneyTransferDialogsCanCarryServerBankContextBackToBankDialog() {
@@ -46,23 +53,6 @@ class BankDialogRoutingTest {
             GuiSettings.BankDialogSettings.class,
             GuiSettings.ServerBankDialogSettings.class,
             Messages.class
-        ));
-    }
-
-    @Test
-    void upgradesCommandCanCarryServerBankAndArmoryContextBackToBankDialog() {
-        assertThatNoException().isThrownBy(() -> UpgradesCommand.class.getConstructor(
-            HavenVaultBankService.class,
-            HavenVaultStorageService.class,
-            HavenVaultArmoryService.class,
-            HavenEconomyService.class,
-            MoneyFormatter.class,
-            Supplier.class,
-            ServerBankService.class,
-            Supplier.class,
-            Supplier.class,
-            Messages.class,
-            ClaimChunkUpgradeService.class
         ));
     }
 }
