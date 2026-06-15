@@ -9,9 +9,9 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.ServicesManager;
 
-public final class BukkitLandClaimsLimitService implements ClaimLimitService {
+public final class BukkitHavenClaimsLimitService implements ClaimLimitService {
 
-    private static final String SERVICE_CLASS = "com.nick.landclaims.api.limit.LandClaimsLimitService";
+    private static final String SERVICE_CLASS = "com.invisiblespiders.havenclaims.api.limit.HavenClaimsLimitService";
 
     private final Object delegate;
     private final Method getLimit;
@@ -19,7 +19,7 @@ public final class BukkitLandClaimsLimitService implements ClaimLimitService {
     private final Method addChunks;
     private final Method removeChunks;
 
-    private BukkitLandClaimsLimitService(
+    private BukkitHavenClaimsLimitService(
         Object delegate,
         Method getLimit,
         Method setLimit,
@@ -39,9 +39,9 @@ public final class BukkitLandClaimsLimitService implements ClaimLimitService {
         Logger logger
     ) {
         try {
-            Plugin landClaims = pluginManager.getPlugin("LandClaims");
+            Plugin landClaims = pluginManager.getPlugin("HavenClaims");
             if (landClaims == null || !landClaims.isEnabled()) {
-                logger.info("LandClaims not installed - claim chunk upgrades disabled.");
+                logger.info("HavenClaims not installed - claim chunk upgrades disabled.");
                 return Optional.empty();
             }
             Class<?> serviceClass = Class.forName(
@@ -51,10 +51,10 @@ public final class BukkitLandClaimsLimitService implements ClaimLimitService {
             );
             Object service = servicesManager.load(serviceClass);
             if (service == null) {
-                logger.warning("LandClaims limit service is unavailable - claim chunk upgrades disabled.");
+                logger.warning("HavenClaims limit service is unavailable - claim chunk upgrades disabled.");
                 return Optional.empty();
             }
-            return Optional.of(new BukkitLandClaimsLimitService(
+            return Optional.of(new BukkitHavenClaimsLimitService(
                 service,
                 serviceClass.getMethod("getLimit", UUID.class),
                 serviceClass.getMethod("setLimit", UUID.class, int.class),
@@ -62,10 +62,10 @@ public final class BukkitLandClaimsLimitService implements ClaimLimitService {
                 serviceClass.getMethod("removeChunks", UUID.class, int.class)
             ));
         } catch (ClassNotFoundException e) {
-            logger.info("LandClaims API not available - claim chunk upgrades disabled.");
+            logger.info("HavenClaims API not available - claim chunk upgrades disabled.");
             return Optional.empty();
         } catch (NoSuchMethodException e) {
-            logger.warning("LandClaims API is incompatible with HavenVault: " + e.getMessage());
+            logger.warning("HavenClaims API is incompatible with HavenVault: " + e.getMessage());
             return Optional.empty();
         }
     }
@@ -94,7 +94,7 @@ public final class BukkitLandClaimsLimitService implements ClaimLimitService {
         try {
             return method.invoke(delegate, args);
         } catch (IllegalAccessException e) {
-            throw new IllegalStateException("Cannot access LandClaims limit service method " + method.getName(), e);
+            throw new IllegalStateException("Cannot access HavenClaims limit service method " + method.getName(), e);
         } catch (InvocationTargetException e) {
             Throwable cause = e.getCause();
             if (cause instanceof RuntimeException runtimeException) {
@@ -103,7 +103,7 @@ public final class BukkitLandClaimsLimitService implements ClaimLimitService {
             if (cause instanceof Error error) {
                 throw error;
             }
-            throw new IllegalStateException("LandClaims limit service method failed: " + method.getName(), cause);
+            throw new IllegalStateException("HavenClaims limit service method failed: " + method.getName(), cause);
         }
     }
 }

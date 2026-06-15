@@ -6,7 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.nick.landclaims.api.limit.LandClaimsLimitService;
+import com.invisiblespiders.havenclaims.api.limit.HavenClaimsLimitService;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -15,22 +15,22 @@ import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.ServicesManager;
 import org.junit.jupiter.api.Test;
 
-class BukkitLandClaimsLimitServiceTest {
+class BukkitHavenClaimsLimitServiceTest {
 
     @Test
-    void resolvesRegisteredLandClaimsLimitServiceAndDelegatesCalls() {
+    void resolvesRegisteredHavenClaimsLimitServiceAndDelegatesCalls() {
         PluginManager pluginManager = mock(PluginManager.class);
         ServicesManager servicesManager = mock(ServicesManager.class);
         Plugin landClaims = mock(Plugin.class);
-        LandClaimsLimitService delegate = mock(LandClaimsLimitService.class);
+        HavenClaimsLimitService delegate = mock(HavenClaimsLimitService.class);
         UUID playerId = UUID.randomUUID();
 
-        when(pluginManager.getPlugin("LandClaims")).thenReturn(landClaims);
+        when(pluginManager.getPlugin("HavenClaims")).thenReturn(landClaims);
         when(landClaims.isEnabled()).thenReturn(true);
-        when(servicesManager.load(LandClaimsLimitService.class)).thenReturn(delegate);
+        when(servicesManager.load(HavenClaimsLimitService.class)).thenReturn(delegate);
         when(delegate.getLimit(playerId)).thenReturn(12);
 
-        Optional<ClaimLimitService> resolved = BukkitLandClaimsLimitService.resolve(
+        Optional<ClaimLimitService> resolved = BukkitHavenClaimsLimitService.resolve(
             pluginManager, servicesManager, Logger.getLogger("test"));
 
         assertTrue(resolved.isPresent());

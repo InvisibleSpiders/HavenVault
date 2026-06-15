@@ -19,7 +19,7 @@ public final class ClaimChunkUpgradeService {
                                     ClaimLimitService limitService,
                                     Logger log) {
         this.config = Objects.requireNonNull(config, "config");
-        this.limitService = limitService; // nullable — null means LandClaims absent
+        this.limitService = limitService; // nullable — null means HavenClaims absent
         this.log = Objects.requireNonNull(log, "log");
     }
 
