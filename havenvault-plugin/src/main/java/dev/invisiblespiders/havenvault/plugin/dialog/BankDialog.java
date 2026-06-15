@@ -1,6 +1,9 @@
 package dev.invisiblespiders.havenvault.plugin.dialog;
 
+import dev.invisiblespiders.haven.api.HavenAPI;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
+import dev.invisiblespiders.haven.api.upgrade.HavenUpgradeService;
+import dev.invisiblespiders.haven.api.upgrade.UpgradeViewRequest;
 import dev.invisiblespiders.havenvault.api.model.BankAccountView;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
@@ -25,6 +28,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -160,8 +164,7 @@ public final class BankDialog {
                 settings.component(player, settings.upgradesLabel, Map.of()).color(NamedTextColor.AQUA))
             .action(DialogAction.customClick((view, audience) -> {
                 if (!(audience instanceof Player p)) return;
-                UpgradesDialog.show(p, bankService, storageService, economy, moneyFormatter,
-                    upgradeRegistry, serverBankService, armoryService, settings, serverBankSettings, messages, claimUpgradeService);
+                openHavenVaultUpgrades(p, messages);
             }, opts))
             .build();
 
@@ -221,5 +224,18 @@ public final class BankDialog {
             .uses(1)
             .lifetime(Duration.ofMinutes(10))
             .build();
+    }
+
+    static UpgradeViewRequest havenVaultUpgradeRequest() {
+        return new UpgradeViewRequest(Set.of("havenvault"), Set.of("bank", "storage", "armory"));
+    }
+
+    private static void openHavenVaultUpgrades(Player player, Messages messages) {
+        try {
+            HavenUpgradeService upgradeService = HavenAPI.get(HavenUpgradeService.class);
+            upgradeService.openDialog(player, havenVaultUpgradeRequest());
+        } catch (RuntimeException exception) {
+            messages.send(player, "upgrades.unavailable", "&cUpgrades are unavailable right now.");
+        }
     }
 }

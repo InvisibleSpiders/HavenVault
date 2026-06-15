@@ -81,6 +81,7 @@ armory:
   overwrite-success: "&aSlot overwritten. Previous set returned to your inventory."
 
 upgrades:
+  unavailable: "&cUpgrades are unavailable right now."
   unknown: "&cUnknown upgrade."
   already-owned: "&cYou already own {upgrade}."
   requirement-not-met: "&cRequirement not met: {requirement}"
@@ -105,7 +106,7 @@ admin:
   cap-non-negative: "Cap must be non-negative."
   backup-created: "&aHavenVault backup created for &f{system}&a."
   backup-failed: "&cHavenVault backup failed for &f{system}&c: &f{reason}"
-  config-updated: "&6[HavenVault] &eNew configuration entries were added on this update. Review config.yml, messages.yml, and gui.yml for new options."
+  config-updated: "&6[HavenVault] &eNew configuration entries were added on this update. Review config.yml, messages.yml, gui.yml, and upgrades.yml for new options."
   storage:
     no-permission: "You do not have permission to administer storage."
     usage: "Usage: /vault admin storage <slots|slotcap> ..."

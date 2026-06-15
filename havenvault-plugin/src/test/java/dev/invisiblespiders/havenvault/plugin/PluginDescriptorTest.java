@@ -37,6 +37,7 @@ class PluginDescriptorTest {
         assertCommandPermission(plugin, "armory", "havenvault.armory");
         assertCommand(plugin, "deposit");
         assertCommandPermission(plugin, "deposit", "havenvault.storage");
+        assertThat(plugin.getConfigurationSection("commands.upgrades")).isNull();
 
         assertPermission(pluginDescriptor, "havenvault.use");
         assertPermission(pluginDescriptor, "havenvault.storage");
@@ -98,6 +99,7 @@ class PluginDescriptorTest {
     @Test
     void configDefinesSafeBaselineStorageBankArmoryBackupAndDateBehavior() {
         YamlConfiguration config = load("config.yml");
+        YamlConfiguration upgrades = load("upgrades.yml");
 
         assertThat(config.getStringList("storage.blacklist.default"))
             .contains("SHULKER_BOX", "BUNDLE", "WHITE_SHULKER_BOX", "BLACK_SHULKER_BOX");
@@ -125,8 +127,12 @@ class PluginDescriptorTest {
         assertThat(config.getConfigurationSection("armory")).isNotNull();
         assertThat(config.getInt("armory.default-slots")).isEqualTo(1);
         assertThat(config.getInt("armory.max-sets")).isGreaterThan(1);
-        assertThat(config.getMapList("upgrades.armory-slot-2.effects"))
+        assertThat(config.getConfigurationSection("upgrades")).isNull();
+        assertThat(upgrades.getMapList("upgrades.armory-slots.levels.1.effects"))
             .anySatisfy(effect -> assertThat(effect.get("type")).isEqualTo("armory-slots"));
+        assertThat(upgrades.getString("categories.bank.icon")).isEqualTo("GOLD_INGOT");
+        assertThat(upgrades.getString("categories.storage.icon")).isEqualTo("CHEST");
+        assertThat(upgrades.getString("categories.armory.icon")).isEqualTo("IRON_CHESTPLATE");
         assertThat(config.getBoolean("backups.enabled")).isTrue();
         assertThat(config.getInt("backups.retain-days")).isPositive();
         assertThat(config.getStringList("backups.systems"))
@@ -151,6 +157,7 @@ class PluginDescriptorTest {
         assertMessage(messages, "storage.inventory-full");
         assertMessage(messages, "armory.invalid");
         assertMessage(messages, "armory.unsafe");
+        assertMessage(messages, "upgrades.unavailable");
         assertMessage(messages, "upgrades.apply-failed");
         assertMessage(messages, "upgrades.max-armory-slots");
         assertMessage(messages, "upgrades.claim-purchase-success");

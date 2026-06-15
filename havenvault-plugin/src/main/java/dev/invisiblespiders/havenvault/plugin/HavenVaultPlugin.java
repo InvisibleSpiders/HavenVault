@@ -4,6 +4,7 @@ import dev.invisiblespiders.haven.api.HavenAPI;
 import dev.invisiblespiders.haven.api.service.HavenDataSource;
 import dev.invisiblespiders.haven.api.service.HavenEconomyService;
 import dev.invisiblespiders.haven.api.service.HavenSuiteRegistry;
+import dev.invisiblespiders.haven.api.upgrade.HavenUpgradeService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultArmoryService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultBankService;
 import dev.invisiblespiders.havenvault.api.service.HavenVaultStorageService;
@@ -30,7 +31,6 @@ import dev.invisiblespiders.havenvault.plugin.command.BankCommand;
 import dev.invisiblespiders.havenvault.plugin.command.DepositCommand;
 import dev.invisiblespiders.havenvault.plugin.command.ServerBankCommand;
 import dev.invisiblespiders.havenvault.plugin.command.StorageCommand;
-import dev.invisiblespiders.havenvault.plugin.command.UpgradesCommand;
 import dev.invisiblespiders.havenvault.plugin.command.VaultCommand;
 import dev.invisiblespiders.havenvault.plugin.menu.ArmoryMenuListener;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
@@ -50,6 +50,8 @@ import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.suite.VaultSuiteEntry;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import dev.invisiblespiders.havenvault.plugin.text.TextFormatter;
+import dev.invisiblespiders.havenvault.plugin.upgrade.HavenVaultUpgradeConfig;
+import dev.invisiblespiders.havenvault.plugin.upgrade.HavenVaultUpgradeProvider;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -89,7 +91,8 @@ public final class HavenVaultPlugin extends JavaPlugin {
         // Use non-short-circuit | so both files are always merged
         boolean anyNewDefaults = configHasNew
             | mergeDefaults("messages.yml")
-            | mergeDefaults("gui.yml");
+            | mergeDefaults("gui.yml")
+            | mergeDefaults("upgrades.yml");
 
         StorageSlotRepository storageRepository;
         BankAccountRepository bankRepository;
@@ -147,6 +150,10 @@ public final class HavenVaultPlugin extends JavaPlugin {
         getServer().getServicesManager().register(
             HavenVaultArmoryService.class, armoryService, this, ServicePriority.Normal);
 
+        YamlConfiguration upgradesConfig = YamlConfiguration.loadConfiguration(
+            getDataFolder().toPath().resolve("upgrades.yml").toFile());
+        registerUpgradeProvider(HavenVaultUpgradeConfig.from(upgradesConfig), bankService, storageService, armoryService);
+
         ArmoryItemValidator armoryValidator = ArmoryItemValidator.from(getConfig());
 
         ItemBlacklist itemBlacklist = new ItemBlacklist(getConfig(), getLogger());
@@ -169,7 +176,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         if (anyNewDefaults) {
             String notifyMsg = messages.getString(
                 "admin.config-updated",
-                "&6[HavenVault] &eNew config entries were added. Review config.yml, messages.yml, and gui.yml.");
+                "&6[HavenVault] &eNew config entries were added. Review config.yml, messages.yml, gui.yml, and upgrades.yml.");
             getServer().getPluginManager().registerEvents(
                 new ConfigUpdateNotifier(messagesService), this);
             getLogger().info("New default config entries detected — admin notification queued.");
@@ -236,14 +243,6 @@ public final class HavenVaultPlugin extends JavaPlugin {
                 .setExecutor(serverBankCommand);
             Objects.requireNonNull(getCommand("serverbank")).setTabCompleter(serverBankCommand);
         }
-
-        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, armoryService, economyService, moneyFormatter,
-            upgradeRegistryRef::get, serverBankEnabled ? serverBankService : null,
-            () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog,
-            messagesService, claimUpgradeService);
-        Objects.requireNonNull(getCommand("upgrades"), "upgrades command not in plugin.yml")
-            .setExecutor(upgradesCommand);
-        Objects.requireNonNull(getCommand("upgrades")).setTabCompleter(upgradesCommand);
 
         ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, validatorRef::get,
             () -> guiRef.get().armory, messagesService);
@@ -317,6 +316,26 @@ public final class HavenVaultPlugin extends JavaPlugin {
             .orElse(null);
     }
 
+    private void registerUpgradeProvider(
+        HavenVaultUpgradeConfig upgradeConfig,
+        HavenVaultBankService bankService,
+        HavenVaultStorageService storageService,
+        HavenVaultArmoryService armoryService
+    ) {
+        try {
+            HavenUpgradeService upgradeService = HavenAPI.get(HavenUpgradeService.class);
+            upgradeService.registerProvider(new HavenVaultUpgradeProvider(
+                upgradeConfig,
+                bankService,
+                storageService,
+                armoryService
+            ));
+        } catch (RuntimeException exception) {
+            getLogger().warning("HavenUpgradeService not available — HavenVault upgrades disabled: "
+                + exception.getMessage());
+        }
+    }
+
     @SuppressWarnings("deprecation")
     private Optional<UUID> resolvePlayer(String name) {
         Player online = getServer().getPlayerExact(name);
@@ -350,6 +369,10 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        try {
+            HavenUpgradeService upgradeService = HavenAPI.get(HavenUpgradeService.class);
+            upgradeService.unregisterProvider(HavenVaultUpgradeProvider.ID);
+        } catch (RuntimeException ignored) {}
         try {
             HavenSuiteRegistry suiteRegistry = HavenAPI.get(HavenSuiteRegistry.class);
             suiteRegistry.unregister("HavenVault");
