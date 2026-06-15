@@ -92,7 +92,9 @@ class PluginDescriptorTest {
             "branches:",
             "- main",
             "java-version: '25'",
-            "run: ./gradlew test build"
+            "repository: InvisibleSpiders/HavenCore",
+            ":haven-api:publishToMavenLocal",
+            "run: ./gradlew -PuseMavenLocal=true test build"
         );
     }
 
