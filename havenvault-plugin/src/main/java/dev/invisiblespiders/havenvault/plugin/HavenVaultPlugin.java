@@ -16,7 +16,7 @@ import dev.invisiblespiders.havenvault.plugin.backup.ServerBankBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.StorageBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.backup.UpgradesBackupSystem;
 import dev.invisiblespiders.havenvault.plugin.bank.BankInterestConfig;
-import dev.invisiblespiders.havenvault.plugin.claim.BukkitLandClaimsLimitService;
+import dev.invisiblespiders.havenvault.plugin.claim.BukkitHavenClaimsLimitService;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimChunkUpgradeService;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimLimitService;
 import dev.invisiblespiders.havenvault.plugin.claim.ClaimUpgradeConfig;
@@ -30,7 +30,6 @@ import dev.invisiblespiders.havenvault.plugin.command.BankCommand;
 import dev.invisiblespiders.havenvault.plugin.command.DepositCommand;
 import dev.invisiblespiders.havenvault.plugin.command.ServerBankCommand;
 import dev.invisiblespiders.havenvault.plugin.command.StorageCommand;
-import dev.invisiblespiders.havenvault.plugin.command.UpgradesCommand;
 import dev.invisiblespiders.havenvault.plugin.command.VaultCommand;
 import dev.invisiblespiders.havenvault.plugin.menu.ArmoryMenuListener;
 import dev.invisiblespiders.havenvault.plugin.menu.GuiSettings;
@@ -111,7 +110,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         HavenEconomyService economyService = resolveEconomy();
 
-        ClaimLimitService landClaimsLimitService = resolveLandClaims();
+        ClaimLimitService landClaimsLimitService = resolveHavenClaims();
         ClaimUpgradeConfig claimUpgradeConfig = ClaimUpgradeConfig.from(getConfig());
         ClaimChunkUpgradeService claimUpgradeService =
             new ClaimChunkUpgradeService(claimUpgradeConfig, landClaimsLimitService, getLogger());
@@ -237,14 +236,6 @@ public final class HavenVaultPlugin extends JavaPlugin {
             Objects.requireNonNull(getCommand("serverbank")).setTabCompleter(serverBankCommand);
         }
 
-        UpgradesCommand upgradesCommand = new UpgradesCommand(bankService, storageService, armoryService, economyService, moneyFormatter,
-            upgradeRegistryRef::get, serverBankEnabled ? serverBankService : null,
-            () -> guiRef.get().bankDialog, () -> guiRef.get().serverBankDialog,
-            messagesService, claimUpgradeService);
-        Objects.requireNonNull(getCommand("upgrades"), "upgrades command not in plugin.yml")
-            .setExecutor(upgradesCommand);
-        Objects.requireNonNull(getCommand("upgrades")).setTabCompleter(upgradesCommand);
-
         ArmoryCommand armoryCommand = new ArmoryCommand(armoryService, validatorRef::get,
             () -> guiRef.get().armory, messagesService);
         Objects.requireNonNull(getCommand("armory"), "armory command not in plugin.yml")
@@ -308,8 +299,8 @@ public final class HavenVaultPlugin extends JavaPlugin {
         }
     }
 
-    private ClaimLimitService resolveLandClaims() {
-        return BukkitLandClaimsLimitService.resolve(
+    private ClaimLimitService resolveHavenClaims() {
+        return BukkitHavenClaimsLimitService.resolve(
                 getServer().getPluginManager(),
                 getServer().getServicesManager(),
                 getLogger()

@@ -876,7 +876,7 @@ public final class VaultCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (landClaimsLimitService == null) {
-            messages.send(sender, "admin.claim.unavailable", "LandClaims is not installed.");
+            messages.send(sender, "admin.claim.unavailable", "HavenClaims is not installed.");
             return;
         }
         if (args.length < 3 || !args[2].equalsIgnoreCase("limit")) {

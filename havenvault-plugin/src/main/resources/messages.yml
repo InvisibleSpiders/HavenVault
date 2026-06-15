@@ -1,4 +1,4 @@
-﻿# HavenVault Messages
+# HavenVault Messages
 # Use & for color codes and any PlaceholderAPI token such as %player_name%
 # when PlaceholderAPI is installed. HavenVault placeholders use {name}.
 
@@ -128,7 +128,7 @@ admin:
     upgrade-already-owned: "{player} already owns {upgrade}."
   claim:
     no-permission: "You do not have permission to administer claim limits."
-    unavailable: "LandClaims is not installed."
+    unavailable: "HavenClaims is not installed."
     usage: "Usage: /hvault admin claim limit <set|add|remove> <player|uuid> <amount>"
     amount-at-least-one: "Amount must be at least 1."
     limit-set: "Set {player} claim chunk limit to {amount}."

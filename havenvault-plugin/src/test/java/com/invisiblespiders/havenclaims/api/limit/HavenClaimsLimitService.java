@@ -1,8 +1,8 @@
-package com.nick.landclaims.api.limit;
+package com.invisiblespiders.havenclaims.api.limit;
 
 import java.util.UUID;
 
-public interface LandClaimsLimitService {
+public interface HavenClaimsLimitService {
     int getLimit(UUID playerId);
 
     void setLimit(UUID playerId, int limit);

@@ -278,7 +278,7 @@ date:
 
 claim-upgrades:
   enabled: true
-  default-limit: 10            # keep in sync with LandClaims default-claim-limit
+  default-limit: 10            # keep in sync with HavenClaims default-claim-limit
   base-cost: 500.0
   cost-multiplier: 1.1
   currency: money              # money | xp | item

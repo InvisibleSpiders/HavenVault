@@ -19,22 +19,22 @@ class ClaimChunkUpgradeServiceTest {
     private final Player player = mock(Player.class);
     private final UUID playerId = UUID.randomUUID();
 
-    private ClaimChunkUpgradeService service(boolean withLandClaims) {
+    private ClaimChunkUpgradeService service(boolean withHavenClaims) {
         ClaimUpgradeConfig config = new ClaimUpgradeConfig(
             true, 500.0, 1.1, 10, "money", Material.DIAMOND, 1,
             List.of(new ClaimUpgradeConfig.BulkOption(1, 0.0))
         );
         return new ClaimChunkUpgradeService(
-            config, withLandClaims ? limitService : null, Logger.getLogger("test"));
+            config, withHavenClaims ? limitService : null, Logger.getLogger("test"));
     }
 
     @Test
-    void isAvailableFalseWhenLandClaimsAbsent() {
+    void isAvailableFalseWhenHavenClaimsAbsent() {
         assertFalse(service(false).isAvailable());
     }
 
     @Test
-    void isAvailableTrueWhenLandClaimsPresent() {
+    void isAvailableTrueWhenHavenClaimsPresent() {
         assertTrue(service(true).isAvailable());
     }
 

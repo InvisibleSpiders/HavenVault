@@ -23,7 +23,7 @@ class PluginDescriptorTest {
         assertThat(plugin.getString("main"))
             .isEqualTo("dev.invisiblespiders.havenvault.plugin.HavenVaultPlugin");
         assertThat(plugin.getStringList("depend")).containsExactly("HavenCore");
-        assertThat(plugin.getStringList("softdepend")).containsExactlyInAnyOrder("PlaceholderAPI", "LandClaims");
+        assertThat(plugin.getStringList("softdepend")).containsExactlyInAnyOrder("PlaceholderAPI", "HavenClaims");
 
         assertCommand(plugin, "hvault", "havenvault", "vault");
         assertCommandPermission(plugin, "hvault", "havenvault.use");
@@ -37,6 +37,7 @@ class PluginDescriptorTest {
         assertCommandPermission(plugin, "armory", "havenvault.armory");
         assertCommand(plugin, "deposit");
         assertCommandPermission(plugin, "deposit", "havenvault.storage");
+        assertThat(plugin.getConfigurationSection("commands.upgrades")).isNull();
 
         assertPermission(pluginDescriptor, "havenvault.use");
         assertPermission(pluginDescriptor, "havenvault.storage");
