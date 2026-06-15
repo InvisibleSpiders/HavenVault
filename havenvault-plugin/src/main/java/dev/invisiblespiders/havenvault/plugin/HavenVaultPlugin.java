@@ -50,8 +50,8 @@ import dev.invisiblespiders.havenvault.plugin.storage.ItemBlacklist;
 import dev.invisiblespiders.havenvault.plugin.suite.VaultSuiteEntry;
 import dev.invisiblespiders.havenvault.plugin.text.Messages;
 import dev.invisiblespiders.havenvault.plugin.text.TextFormatter;
-import dev.invisiblespiders.havenvault.plugin.upgrade.HavenVaultUpgradeConfig;
 import dev.invisiblespiders.havenvault.plugin.upgrade.HavenVaultUpgradeProvider;
+import dev.invisiblespiders.havenvault.plugin.upgrade.HavenVaultUpgradeRuntime;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -81,6 +81,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
     private final AtomicReference<ArmoryItemValidator> validatorRef = new AtomicReference<>();
     private final AtomicReference<ItemBlacklist> blacklistRef = new AtomicReference<>();
     private final AtomicReference<UpgradeRegistry> upgradeRegistryRef = new AtomicReference<>();
+    private HavenVaultUpgradeRuntime upgradeRuntime;
 
     @Override
     public void onEnable() {
@@ -134,7 +135,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
         ServerBankService serverBankService =
             new ServerBankService(serverBankRepository, bankRepository, economyService, serverBankMilestones);
 
-        UpgradeRegistry upgradeRegistry = UpgradeRegistry.from(getConfig(), getLogger());
+        UpgradeRegistry upgradeRegistry = UpgradeRegistry.from(new YamlConfiguration(), getLogger());
         boolean serverBankEnabled = getConfig().getBoolean("server-bank.enabled", true);
 
         getServer().getServicesManager().register(
@@ -152,7 +153,14 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
         YamlConfiguration upgradesConfig = YamlConfiguration.loadConfiguration(
             getDataFolder().toPath().resolve("upgrades.yml").toFile());
-        registerUpgradeProvider(HavenVaultUpgradeConfig.from(upgradesConfig), bankService, storageService, armoryService);
+        upgradeRuntime = new HavenVaultUpgradeRuntime(
+            () -> HavenAPI.get(HavenUpgradeService.class),
+            bankService,
+            storageService,
+            armoryService,
+            getLogger()
+        );
+        upgradeRuntime.reload(upgradesConfig);
 
         ArmoryItemValidator armoryValidator = ArmoryItemValidator.from(getConfig());
 
@@ -187,7 +195,7 @@ public final class HavenVaultPlugin extends JavaPlugin {
                 HavenAPI.get(HavenSuiteRegistry.class);
             suiteRegistry.register(new VaultSuiteEntry(
                 this, messagesRef, guiRef, validatorRef, blacklistRef, upgradeRegistryRef,
-                claimUpgradeService, economyService));
+                claimUpgradeService, economyService, upgradeRuntime::reload));
         } catch (IllegalStateException e) {
             getLogger().warning("HavenSuiteRegistry not available — reload via /haven reload will not work: "
                 + e.getMessage());
@@ -316,26 +324,6 @@ public final class HavenVaultPlugin extends JavaPlugin {
             .orElse(null);
     }
 
-    private void registerUpgradeProvider(
-        HavenVaultUpgradeConfig upgradeConfig,
-        HavenVaultBankService bankService,
-        HavenVaultStorageService storageService,
-        HavenVaultArmoryService armoryService
-    ) {
-        try {
-            HavenUpgradeService upgradeService = HavenAPI.get(HavenUpgradeService.class);
-            upgradeService.registerProvider(new HavenVaultUpgradeProvider(
-                upgradeConfig,
-                bankService,
-                storageService,
-                armoryService
-            ));
-        } catch (RuntimeException exception) {
-            getLogger().warning("HavenUpgradeService not available — HavenVault upgrades disabled: "
-                + exception.getMessage());
-        }
-    }
-
     @SuppressWarnings("deprecation")
     private Optional<UUID> resolvePlayer(String name) {
         Player online = getServer().getPlayerExact(name);
@@ -369,10 +357,14 @@ public final class HavenVaultPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        try {
-            HavenUpgradeService upgradeService = HavenAPI.get(HavenUpgradeService.class);
-            upgradeService.unregisterProvider(HavenVaultUpgradeProvider.ID);
-        } catch (RuntimeException ignored) {}
+        if (upgradeRuntime != null) {
+            upgradeRuntime.unregister();
+        } else {
+            try {
+                HavenUpgradeService upgradeService = HavenAPI.get(HavenUpgradeService.class);
+                upgradeService.unregisterProvider(HavenVaultUpgradeProvider.ID);
+            } catch (RuntimeException ignored) {}
+        }
         try {
             HavenSuiteRegistry suiteRegistry = HavenAPI.get(HavenSuiteRegistry.class);
             suiteRegistry.unregister("HavenVault");

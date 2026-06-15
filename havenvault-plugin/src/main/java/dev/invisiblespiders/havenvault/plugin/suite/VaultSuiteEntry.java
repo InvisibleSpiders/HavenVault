@@ -17,6 +17,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 public final class VaultSuiteEntry implements HavenSuiteEntry {
 
@@ -28,6 +29,7 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
     private final AtomicReference<UpgradeRegistry> upgradeRegistryRef;
     private final ClaimChunkUpgradeService claimUpgradeService;
     private final HavenEconomyService economyService;
+    private final Consumer<YamlConfiguration> upgradeReload;
 
     public VaultSuiteEntry(
         JavaPlugin plugin,
@@ -39,6 +41,30 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
         ClaimChunkUpgradeService claimUpgradeService,
         HavenEconomyService economyService
     ) {
+        this(
+            plugin,
+            messagesRef,
+            guiRef,
+            validatorRef,
+            blacklistRef,
+            upgradeRegistryRef,
+            claimUpgradeService,
+            economyService,
+            null
+        );
+    }
+
+    public VaultSuiteEntry(
+        JavaPlugin plugin,
+        AtomicReference<YamlConfiguration> messagesRef,
+        AtomicReference<GuiSettings> guiRef,
+        AtomicReference<ArmoryItemValidator> validatorRef,
+        AtomicReference<ItemBlacklist> blacklistRef,
+        AtomicReference<UpgradeRegistry> upgradeRegistryRef,
+        ClaimChunkUpgradeService claimUpgradeService,
+        HavenEconomyService economyService,
+        Consumer<YamlConfiguration> upgradeReload
+    ) {
         this.plugin = plugin;
         this.messagesRef = messagesRef;
         this.guiRef = guiRef;
@@ -47,6 +73,7 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
         this.upgradeRegistryRef = upgradeRegistryRef;
         this.claimUpgradeService = claimUpgradeService;
         this.economyService = economyService;
+        this.upgradeReload = upgradeReload;
     }
 
     @Override
@@ -72,7 +99,10 @@ public final class VaultSuiteEntry implements HavenSuiteEntry {
             guiRef.set(GuiSettings.from(loadYaml("gui.yml")));
             validatorRef.set(ArmoryItemValidator.from(plugin.getConfig()));
             blacklistRef.set(new ItemBlacklist(plugin.getConfig(), plugin.getLogger()));
-            upgradeRegistryRef.set(UpgradeRegistry.from(plugin.getConfig(), plugin.getLogger()));
+            upgradeRegistryRef.set(UpgradeRegistry.from(new YamlConfiguration(), plugin.getLogger()));
+            if (upgradeReload != null) {
+                upgradeReload.accept(loadYaml("upgrades.yml"));
+            }
             if (claimUpgradeService != null) {
                 claimUpgradeService.reload(ClaimUpgradeConfig.from(plugin.getConfig()));
             }

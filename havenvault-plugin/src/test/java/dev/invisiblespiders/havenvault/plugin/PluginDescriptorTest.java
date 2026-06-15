@@ -164,6 +164,7 @@ class PluginDescriptorTest {
         assertMessage(messages, "upgrades.claim-purchase-failed");
         assertMessage(messages, "admin.backup-created");
         assertMessage(messages, "admin.backup-failed");
+        assertMessage(messages, "admin.bank.upgrade-moved");
         assertMessage(messages, "admin.bank.upgrade-already-owned");
         assertMessage(messages, "admin.claim.no-permission");
         assertMessage(messages, "admin.claim.unavailable");

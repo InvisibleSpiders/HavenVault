@@ -119,10 +119,11 @@ admin:
     slotcap-set: "Set {player} slot {slot} capacity to {capacity}."
   bank:
     no-permission: "You do not have permission to administer the bank."
-    usage: "Usage: /vault admin bank <cap|upgrade> ..."
+    usage: "Usage: /vault admin bank <cap> ..."
     cap-usage: "Usage: /vault admin bank cap set <player> <amount>"
     cap-set: "Set {player} bank cap to {cap}."
-    upgrade-usage: "Usage: /vault admin bank upgrade <player> <upgrade-id>"
+    upgrade-moved: "HavenVault upgrades are managed by HavenCore. Use /haven upgrades grant {player} {upgrade}."
+    upgrade-usage: "Use /haven upgrades grant <player> <upgrade-id>"
     unknown-upgrade: "Unknown upgrade: {upgrade}"
     upgrade-granted: "Granted upgrade {upgrade} to {player}."
     upgrade-record-failed: "Failed to record upgrade: {reason}"

@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.logging.Logger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -112,6 +113,46 @@ class VaultSuiteEntryTest {
 
         assertTrue(entry.reload().succeeded());
         verify(economy).setMoneyCurrencyId("money");
+    }
+
+    @Test
+    void reloadRefreshesHavenVaultUpgradeProvider(@TempDir Path tempDir) throws Exception {
+        Files.writeString(tempDir.resolve("messages.yml"), "");
+        Files.writeString(tempDir.resolve("gui.yml"), "");
+        Files.writeString(tempDir.resolve("upgrades.yml"), """
+            categories:
+              bank:
+                name: "Bank"
+            upgrades:
+              bank-cap:
+                category: "bank"
+                levels:
+                  1:
+                    name: "Bank Cap I"
+                    effects:
+                      - type: "bank-cap"
+                        amount: "1000"
+            """);
+        JavaPlugin plugin = mockPlugin();
+        when(plugin.getDataFolder()).thenReturn(tempDir.toFile());
+        AtomicReference<YamlConfiguration> refreshed = new AtomicReference<>();
+        Consumer<YamlConfiguration> upgradeReload = refreshed::set;
+
+        VaultSuiteEntry entry = new VaultSuiteEntry(
+            plugin,
+            new AtomicReference<>(new YamlConfiguration()),
+            new AtomicReference<>(mock(GuiSettings.class)),
+            new AtomicReference<>(mock(ArmoryItemValidator.class)),
+            new AtomicReference<>(mock(ItemBlacklist.class)),
+            new AtomicReference<>(mock(UpgradeRegistry.class)),
+            null,
+            null,
+            upgradeReload
+        );
+
+        assertTrue(entry.reload().succeeded());
+        assertNotNull(refreshed.get());
+        assertEquals("Bank Cap I", refreshed.get().getString("upgrades.bank-cap.levels.1.name"));
     }
 
     private static VaultSuiteEntry entry() {
