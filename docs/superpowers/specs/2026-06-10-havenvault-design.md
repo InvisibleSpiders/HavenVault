@@ -20,9 +20,9 @@ The plugin module produces one installable jar named `HavenVault-<version>.jar`.
 Runtime dependencies:
 
 - Required: HavenCore.
-- Optional future integrations: LandClaims, HavenTeleport, and future Haven suite plugins.
+- Optional future integrations: HavenClaims, HavenTeleport, and future Haven suite plugins.
 
-The plugin registers its API services with Bukkit `ServicesManager`, following the same suite pattern used by HavenCore and LandClaims.
+The plugin registers its API services with Bukkit `ServicesManager`, following the same suite pattern used by HavenCore and HavenClaims.
 
 ## Public API Direction
 
