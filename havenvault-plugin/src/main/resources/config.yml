@@ -67,8 +67,6 @@ server-bank:
         amount: "5000.00"
   rewards:
     expire-after: "7d"
-    auto-claim-on-login: true
-    claim-command-enabled: true
   events:
     community-payout:
       enabled: true
