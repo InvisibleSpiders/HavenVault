@@ -13,14 +13,14 @@ dependencies {
     implementation("com.google.code.gson:gson:2.11.0")
 
     compileOnly("io.papermc.paper:paper-api:26.1.2.build.69-stable")
-    compileOnly("dev.invisiblespiders.haven:haven-api:1.0.2")
+    compileOnly("dev.invisiblespiders.haven:haven-api:1.0.3")
 
     testImplementation(project(":havenvault-api"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.12.2")
     testImplementation("org.assertj:assertj-core:3.27.3")
     testImplementation("org.mockito:mockito-core:5.18.0")
     testImplementation("io.papermc.paper:paper-api:26.1.2.build.69-stable")
-    testImplementation("dev.invisiblespiders.haven:haven-api:1.0.2")
+    testImplementation("dev.invisiblespiders.haven:haven-api:1.0.3")
     testRuntimeOnly("org.xerial:sqlite-jdbc:3.49.1.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
